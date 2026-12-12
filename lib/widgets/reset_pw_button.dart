@@ -67,14 +67,17 @@ class _ResetPwButtonState extends State<ResetPwButton> with ScreenStateMixin {
   void resetBtnFn() async {
     if (isLoading) return;
     changeLoadingState();
-    FocusScope.of(context).requestFocus(FocusNode());
+    FocusManager.instance.primaryFocus?.unfocus();
     final bool hasConnection = await InternetConnectionChecker().hasConnection;
+    if (!mounted) return;
     if (!hasConnection) {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
       AppSnackBar.showSnackBarMessage(text: LocaleKeys.snackbarMessages_errorConnection.locale, snackBartype: SnackBarType.info);
+      changeLoadingState();
       return;
     }
     final isOk = await UserManager.instance.resetPassword(email: eMailController.text);
+    if (!mounted) return;
     if (isOk) {
       AppSnackBar.showSnackBarMessage(
         text: LocaleKeys.snackbarMessages_sbResetPw.locale, 
