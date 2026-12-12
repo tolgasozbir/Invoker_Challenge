@@ -13,7 +13,7 @@ dependencies:
     sdk: flutter
   
   #State Management
-  provider: ^6.1.5+1
+  provider: ^6.1.6
 
   #Localization
   easy_localization: ^3.0.8
@@ -23,7 +23,7 @@ dependencies:
   cupertino_icons: ^2.0.0
 
   #Utils
-  flutter_svg: ^2.3.2
+  flutter_svg: ^2.6.0
   internet_connection_checker: ^1.0.0+1
   url_launcher: ^6.3.3
   auto_size_text: ^3.0.0
@@ -35,7 +35,7 @@ dependencies:
   flutter_soloud: ^5.2.2
 
   #.env
-  flutter_dotenv: ^6.0.1
+  flutter_dotenv: ^6.0.2
 
   #Local Storage
   hive_ce: ^2.22.0
@@ -51,7 +51,7 @@ dependencies:
   firebase_crashlytics: ^6.1.0
 
   #Animation
-  lottie: ^3.8.1
+  lottie: ^3.8.2
   splash: ^1.2.0
   flutter_animate: ^4.5.2
   animated_flip_counter: ^0.3.4
