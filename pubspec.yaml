@@ -32,7 +32,7 @@ dependencies:
   collection: ^1.19.1
 
   #Audio
-  flutter_soloud: ^5.2.2
+  flutter_soloud: ^5.5.2
 
   #.env
   flutter_dotenv: ^6.0.2
