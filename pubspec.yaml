@@ -66,7 +66,7 @@ dependencies:
   percent_indicator: ^4.2.5
 
   #Ads
-  google_mobile_ads: ^9.2.0
+  google_mobile_ads: ^9.3.0
 
   #IAP
   purchases_flutter: ^10.19.0
