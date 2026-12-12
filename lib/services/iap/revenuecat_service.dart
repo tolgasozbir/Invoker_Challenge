@@ -194,7 +194,12 @@ class RevenueCatService {
   Future<void> _grantPremiumAccess({required bool isFromSubscription}) async {
     log('Granting premium access via ${isFromSubscription ? 'subscription' : 'one-time purchase'}', name: 'PurchaseService');
     await UserManager.instance.processPremium(isFromSubscription: isFromSubscription);
-    await Purchases.syncPurchases();
+    // A failed sync must not stop the caller from saving the premium state.
+    try {
+      await Purchases.syncPurchasesForResult();
+    } on PlatformException catch (e) {
+      log('syncPurchases failed: ${e.code} ${e.message}', name: 'PurchaseService');
+    }
   }
 
   /// Sadece ilk uygulama açılışında restore etmeyi dener
