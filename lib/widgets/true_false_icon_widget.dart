@@ -58,6 +58,7 @@ class TrueFalseWidgetState extends State<TrueFalseIconWidget> with TickerProvide
 
     //added listener and repositioned to calculated size
     Future.microtask((){
+      if (!mounted) return;
       _translateTween = Tween(
         begin: context.dynamicWidth(0.12), 
         end: -context.dynamicWidth(0.24),
@@ -69,6 +70,13 @@ class TrueFalseWidgetState extends State<TrueFalseIconWidget> with TickerProvide
       _animAlphaFalse= _opacityTween.animate(_animControlFalse)..addListener(()=> setState(() { }));
       setState(() { });
     });
+  }
+
+  @override
+  void dispose() {
+    _animControlTrue.dispose();
+    _animControlFalse.dispose();
+    super.dispose();
   }
 
   @override
