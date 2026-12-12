@@ -169,6 +169,7 @@ class _ResultDialogActionState extends State<ResultDialogAction> with ScreenStat
   }
 
   Future<void> submitScoreFn(DatabaseTable dbTable) async {
+    if (isLoading) return;
     final user = UserManager.instance.user;
     final uid = user.uid;
     final name = user.username;
@@ -193,16 +194,19 @@ class _ResultDialogActionState extends State<ResultDialogAction> with ScreenStat
       return;
     }
 
+    // Lock the buttons before the first await so a second tap can't start another submit.
+    changeLoadingState();
+
     final hasConnection = await InternetConnectionChecker().hasConnection;
     if (!hasConnection) {
       AppSnackBar.showSnackBarMessage(
-        text: LocaleKeys.snackbarMessages_errorConnection.locale, 
+        text: LocaleKeys.snackbarMessages_errorConnection.locale,
         snackBartype: SnackBarType.error,
       );
+      changeLoadingState();
       return;
     }
 
-    changeLoadingState();
     bool isOk = false;
     switch (dbTable) {
       case DatabaseTable.TimeTrial:
@@ -249,7 +253,8 @@ class _ResultDialogActionState extends State<ResultDialogAction> with ScreenStat
 
     if (mounted) {
       changeLoadingState();
-      if (isOk) Navigator.pop(context);
+      // Only close this dialog if it's still the top route; it may already be closing.
+      if (isOk && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.pop(context);
     }
   }
 }

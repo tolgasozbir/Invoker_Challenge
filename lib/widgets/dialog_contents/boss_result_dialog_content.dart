@@ -309,6 +309,7 @@ class _BossResultRoundDialogActionState extends State<BossResultRoundDialogActio
         CrownfallButton(
           height: 48,
           buttonType: CrownfallButtonTypes.Onyx,
+          isButtonActive: !isLoading,
           onTap: () => Navigator.pop(context),
           child: Text(
             LocaleKeys.commonGeneral_back.locale,
@@ -321,6 +322,7 @@ class _BossResultRoundDialogActionState extends State<BossResultRoundDialogActio
   }
   
   Future<void> submitScoreFn() async {
+    if (isLoading) return;
     final user = UserManager.instance.user;
     final uid = user.uid;
     final db = AppServices.instance.databaseService;
@@ -344,18 +346,20 @@ class _BossResultRoundDialogActionState extends State<BossResultRoundDialogActio
       return;
     }
 
+    // Lock the button before the first await so a second tap can't start another submit.
+    changeLoadingState();
+
     final hasConnection = await InternetConnectionChecker().hasConnection;
     if (!hasConnection) {
       AppSnackBar.showSnackBarMessage(
-        text: LocaleKeys.snackbarMessages_errorConnection.locale, 
+        text: LocaleKeys.snackbarMessages_errorConnection.locale,
         snackBartype: SnackBarType.error,
       );
+      changeLoadingState();
       return;
     }
 
     await db.createOrUpdateUser(user); // update db user model
-
-    changeLoadingState();
 
     bool isOk = false;
     isOk = await db.addScore<BossBattle>(
@@ -376,6 +380,7 @@ class _BossResultRoundDialogActionState extends State<BossResultRoundDialogActio
     }
 
     changeLoadingState();
-    if (isOk && mounted) Navigator.pop(context);
+    // Only close this dialog if it's still the top route; it may already be closing.
+    if (isOk && mounted && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.pop(context);
   }
 }
