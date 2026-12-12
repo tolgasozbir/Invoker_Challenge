@@ -69,7 +69,7 @@ dependencies:
   google_mobile_ads: ^9.3.0
 
   #IAP
-  purchases_flutter: ^10.19.3
+  purchases_flutter: ^12.2.0
 
 dev_dependencies:
   flutter_test:
