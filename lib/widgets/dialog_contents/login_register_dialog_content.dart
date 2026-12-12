@@ -175,6 +175,7 @@ class _LoginRegisterDialogContentState extends State<LoginRegisterDialogContent>
   }
 
   void onTapFn() async {
+    if (isLoading) return;
     FocusScope.of(context).unfocus();
     isValidate = formKey.currentState!.validate();
     updateScreen();
@@ -187,14 +188,19 @@ class _LoginRegisterDialogContentState extends State<LoginRegisterDialogContent>
       return;
     }
 
+    // Lock the button before the first await so a second tap can't start another request.
+    changeLoadingState();
+
     final bool hasConnection = await InternetConnectionChecker().hasConnection;
+    // The connection check can take seconds offline; the dialog may be closed by then.
+    if (!mounted) return;
     if (!hasConnection) {
       ScaffoldMessenger.of(context).removeCurrentSnackBar();
       AppSnackBar.showSnackBarMessage(text: LocaleKeys.snackbarMessages_errorConnection.locale, snackBartype: SnackBarType.info);
+      changeLoadingState();
       return;
     }
-    
-    changeLoadingState();
+
     var isOk = false;
     if (isLoginCheckboxSelected) {
       isOk = await UserManager.instance.signIn(
@@ -210,7 +216,7 @@ class _LoginRegisterDialogContentState extends State<LoginRegisterDialogContent>
       );
     }
     changeLoadingState();
-    if (mounted && isOk) Navigator.pop(context);
+    if (isOk && mounted && (ModalRoute.of(context)?.isCurrent ?? false)) Navigator.pop(context);
   }
   
 }
