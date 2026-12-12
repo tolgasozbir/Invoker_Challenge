@@ -88,6 +88,8 @@ class _ResultDialogContentState extends State<ResultDialogContent> {
       title: btnTitle,
       showGoldIcon: false,
       afterWatchingAdFn: () {
+        // The reward can arrive after the dialog was closed; then there is no game to continue.
+        if (!context.mounted) return;
         switch (widget.gameType) {
           case GameType.Training: 
             break;

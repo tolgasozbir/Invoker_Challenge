@@ -238,7 +238,11 @@ class BossResultRoundDialogContent extends StatelessWidget {
     return WatchAdButton(
       title: goldAmount.toString(),
       showGoldIcon: true,
-      afterWatchingAdFn: () => context.read<BossBattleProvider>().addGoldAfterWatchingAd(goldAmount), 
+      afterWatchingAdFn: () {
+        // The reward can arrive after the dialog was closed.
+        if (!context.mounted) return;
+        context.read<BossBattleProvider>().addGoldAfterWatchingAd(goldAmount);
+      },
       isAdWatched: context.watch<BossBattleProvider>().isAdWatched, 
     );
   }
