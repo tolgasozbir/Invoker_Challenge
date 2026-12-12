@@ -889,10 +889,10 @@ packages:
     dependency: "direct main"
     description:
       name: purchases_flutter
-      sha256: "16d6610e6076ef36cf0c49f926a0f03484fb092ea8c7ea89b02e51dfe57bae82"
+      sha256: "74749d17e2fb133a7d537b663968b9b0110a6b834f357921598351ceb1f5848c"
       url: "https://pub.dev"
     source: hosted
-    version: "10.19.0"
+    version: "10.19.3"
   record_use:
     dependency: transitive
     description:
