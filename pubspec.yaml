@@ -38,8 +38,8 @@ dependencies:
   flutter_dotenv: ^6.0.2
 
   #Local Storage
-  hive_ce: ^2.22.0
-  hive_ce_flutter: ^2.5.0
+  hive_ce: ^2.25.0
+  hive_ce_flutter: ^2.6.2
   shared_preferences: ^2.5.6
 
   #Firebase
@@ -77,9 +77,9 @@ dev_dependencies:
   #Lint
   very_good_analysis: ^11.0.0
   #Hive
-  hive_ce_generator: ^1.12.0
+  hive_ce_generator: ^1.12.2
   #
-  build_runner: ^2.16.2
+  build_runner: ^2.17.1
 
 hooks:
   user_defines:
