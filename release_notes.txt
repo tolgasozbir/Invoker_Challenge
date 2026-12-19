@@ -1,3 +1,11 @@
+# 2.0.2
+- Fixed crashes when a result screen was closed while a score was being sent or an ad reward arrived.
+- Fixed scores being sent twice when the submit button was tapped quickly.
+- Fixed a crash in the login and password reset screens.
+- Updated in-app purchases to the latest Google Play Billing version.
+- Updated Firebase, ads, audio and other core packages.
+- Other minor changes and fixes.
+
 # 2.0.1
 - Security update: updated Flutter and Firebase to fix a connection security issue (compromised eMudhra certificates).
 - iOS: game sounds no longer stop music playing in other apps.
