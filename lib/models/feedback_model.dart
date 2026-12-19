@@ -1,3 +1,5 @@
+import '../utils/client_info.dart';
+
 class FeedbackModel {
   String? senderId;
   String sender;
@@ -20,6 +22,7 @@ class FeedbackModel {
       'ratePoint': ratePoint,
       'message': message,
       'createdAt' : createdAt,
+      ...clientInfo,
     };
   }
 }

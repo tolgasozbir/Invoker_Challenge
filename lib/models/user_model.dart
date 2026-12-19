@@ -4,6 +4,7 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
 import '../services/hive/IBaseHiveService.dart';
 import '../services/iap/revenuecat_service.dart';
+import '../utils/client_info.dart';
 import 'base_models/base_model.dart';
 
 part 'user_model.g.dart';
@@ -199,6 +200,8 @@ class UserModel extends IBaseModel<UserModel> {
       'lastPurchaseDate': lastPurchaseDate,
       'isAdminGrantedPremium' : isAdminGrantedPremium,
       'isPremiumSuspended' : isPremiumSuspended,
+      // Not stored in Hive; recomputed on every save, so it shows the last device used.
+      ...clientInfo,
     };
   }
 
