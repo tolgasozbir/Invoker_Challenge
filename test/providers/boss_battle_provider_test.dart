@@ -243,6 +243,64 @@ void main() {
     });
   });
 
+  group("Aghanim's Scepter", () {
+    test('spells gain 2% damage per level without it', () {
+      expect(provider.getSpellDamage(Spell.ice_wall), closeTo(48 * 1.20, 0.001));
+      expect(provider.getSpellDamage(Spell.sun_strike), closeTo(480 * 1.20, 0.001));
+    });
+
+    test('adds 3 levels to every spell and doubles only Sun Strike', () {
+      giveItems([Items.Aghanims_scepter]);
+      for (final spell in Spell.values) {
+        final multiplier = spell == Spell.sun_strike ? 2 : 1;
+        expect(provider.getSpellDamage(spell), closeTo(spell.damage * 1.26 * multiplier, 0.001));
+      }
+    });
+
+    testWidgets('Sun Strike deals the doubled damage to the boss', (tester) async {
+      giveItems([Items.Aghanims_scepter]);
+      startRound();
+      provider.onPressedAbility(Spell.sun_strike);
+      await tester.pump(const Duration(milliseconds: 1700));
+      await tester.pump(const Duration(seconds: 3));
+      expect(provider.magicalDamage, closeTo(480 * 1.26 * 2, 0.001));
+      provider.disposeGame();
+    });
+  });
+
+  group('Refresher Orb', () {
+    bool isOnCooldown(Item item) =>
+        DateTime.now().difference(item.lastPressedAt) < Duration(seconds: item.item.activeProps.cooldown!.toInt());
+
+    testWidgets('resets spells and other items but not itself', (tester) async {
+      startRound();
+      final dagon = giveAndUse(Items.Dagon1);
+      provider.onPressedAbility(Spell.alacrity);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(isOnCooldown(dagon), true);
+
+      final refresher = giveAndUse(Items.Refresher_orb);
+      expect(isOnCooldown(dagon), false);
+      expect(isOnCooldown(refresher), true);
+
+      provider.onPressedAbility(Spell.alacrity);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(provider.activeEffects.where((e) => e.damage == provider.getSpellDamage(Spell.alacrity)), hasLength(2));
+      provider.disposeGame();
+    });
+
+    testWidgets('puts a second one on cooldown even with low mana', (tester) async {
+      final second = Item(item: Items.Refresher_orb);
+      provider.inventory.add(second);
+      startRound();
+      provider.currentMana = 500;
+      giveAndUse(Items.Refresher_orb);
+      expect(provider.currentMana, 150);
+      expect(isOnCooldown(second), true);
+      provider.disposeGame();
+    });
+  });
+
   group('boss health', () {
     test('is full before the first round', () {
       expect(provider.bossLostHpRate, 0);

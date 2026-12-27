@@ -509,6 +509,19 @@ class BossBattleProvider extends ChangeNotifier {
   //Return A list of Ability objects representing spell cooldowns.
   List<Ability> spellCooldowns = Spell.values.map((e) => Ability(spell: e)).toList();
 
+  ///Yeteneğin saniyede verdiği hasar. Her seviye %2 ekler.
+  ///Aghanim's Scepter 3 seviye ekler ve Sun Strike'ı 2 katına çıkarır.
+  ///
+  ///Örnek: 10. seviyede Ice Wall = 48 + %20 = 57.6, Scepter ile 48 + %26 = 60.48
+  double getSpellDamage(Spell spell) {
+    int level = UserManager.instance.user.level;
+    if (hasAghanimScepter) level += 3;
+
+    final damage = spell.damage + (spell.damage * level * 0.02);
+    final isDoubled = hasAghanimScepter && spell == Spell.sun_strike;
+    return isDoubled ? damage * 2 : damage;
+  }
+
   //Executed when a spell button is pressed.
   void onPressedAbility(Spell spell) async {
     if (!started) { // If the started variable is false, play a meep merp sound and return from the function.
@@ -520,8 +533,6 @@ class BossBattleProvider extends ChangeNotifier {
     if (isAbilityUsed) { // If the selected spell was used
       _endGhostWalkManaRegen();
       _spendMana(spell.mana); // Mana is spent equal to the mana value of the chosen spell.
-      final double abilityDamageMultiplier = spell.damage * ((UserManager.instance.user.level + (hasAghanimScepter ? 1 : 0)) * 0.02); //max level 0.6 - %60
-      double fullDamage = spell.damage + abilityDamageMultiplier;
       updateView(); // Update the player's view.
       await Future.delayed(spell.effectDelay);
       //Büyü inmeden round bittiyse etkisi olmaz
@@ -530,13 +541,10 @@ class BossBattleProvider extends ChangeNotifier {
         _addMana(225);
         updateView();
       } 
-      else if (hasAghanimScepter && spell == Spell.sun_strike) {
-        fullDamage *= 2;
-      }
       else if(hasAghanimShard && spell == Spell.ghost_walk) {
         activeEffects.add(ActiveEffect(remainingSeconds: 15, manaRegen: 10));
       }
-      activeEffects.add(ActiveEffect(remainingSeconds: spell.duration, damage: fullDamage));
+      activeEffects.add(ActiveEffect(remainingSeconds: spell.duration, damage: getSpellDamage(spell)));
       updateView();
     }
   }
@@ -929,7 +937,7 @@ class BossBattleProvider extends ChangeNotifier {
     for (final element in inventory) {
       final bool isItemRefresherOrb = element.item == Items.Refresher_orb;
       if (!isItemRefresherOrb) element.resetCooldown(); 
-      else element.onPressed(currentMana); //fazladan refresher orb alınmışsa tıklanma fonksiyonunu çağırarak hepsini cooldown'a sokar
+      else element.startCooldown(); //envanterdeki bütün Refresher'lar cooldown'a girer
     }
   }
 
