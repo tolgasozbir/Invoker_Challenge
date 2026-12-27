@@ -187,15 +187,44 @@ void main() {
       expect(provider.spellAmp, closeTo(0.08, 0.001));
     });
 
-    testWidgets('Veil adds to Kaya for 16 seconds', (tester) async {
+    test('bosses have no magic resistance for now', () {
+      for (final boss in Bosses.values) {
+        expect(boss.magicResist, 0);
+      }
+      expect(provider.bossSpellDamageMultiplier, 1);
+    });
+
+    testWidgets('Veil weakens the boss for 16 seconds without changing spell amp', (tester) async {
       giveItems([Items.Kaya]);
       startRound();
       giveAndUse(Items.Veil_of_discord);
-      expect(provider.spellAmp, closeTo(0.24, 0.001));
-      await tester.pump(const Duration(seconds: 15));
-      expect(provider.spellAmp, closeTo(0.24, 0.001));
-      await tester.pump(const Duration(seconds: 1));
       expect(provider.spellAmp, closeTo(0.08, 0.001));
+      expect(provider.bossSpellDamageMultiplier, closeTo(1.16, 0.001));
+      await tester.pump(const Duration(seconds: 15));
+      expect(provider.bossSpellDamageMultiplier, closeTo(1.16, 0.001));
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.bossSpellDamageMultiplier, 1);
+      provider.disposeGame();
+    });
+
+    testWidgets('Kaya and Veil multiply each other', (tester) async {
+      giveItems([Items.Kaya]);
+      startRound();
+      giveAndUse(Items.Veil_of_discord);
+      giveAndUse(Items.Dagon1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.magicalDamage, closeTo(640 * 1.08 * 1.16, 0.001));
+      provider.disposeGame();
+    });
+
+    testWidgets('all spell damage items together hit about 2.18 times', (tester) async {
+      giveItems([Items.Meteor_hammer]);
+      startRound();
+      giveAndUse(Items.Veil_of_discord);
+      giveAndUse(Items.Ethereal_blade); //25 damage per second
+      giveAndUse(Items.Parasma); //64 damage per second
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.magicalDamage, closeTo((25 + 64) * 1.12 * 1.16 * 1.40 * 1.20, 0.001));
       provider.disposeGame();
     });
   });
@@ -235,7 +264,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(provider.started, false);
       expect(provider.activeEffects, isEmpty);
-      expect(provider.spellAmp, 0);
+      expect(provider.bossSpellDamageMultiplier, 1);
       provider.disposeGame();
       await tester.pump(const Duration(seconds: 4));
     });
@@ -282,7 +311,7 @@ void main() {
       }
       expect(provider.started, true);
       expect(provider.isWraithKingReviving, false);
-      expect(provider.activeEffects.single.spellAmp, 0.16);
+      expect(provider.activeEffects.single.extraSpellDamageTaken, 0.16);
       expect(provider.activeEffects.single.remainingSeconds, 12);
       provider.disposeGame();
     });

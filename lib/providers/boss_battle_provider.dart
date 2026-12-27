@@ -108,26 +108,28 @@ class BossBattleProvider extends ChangeNotifier {
   ///-----     End Active Effects     -----///
 
   ///-----     Spell Amp     -----///
-  ///Açık olan süreli itemlerin verdiği büyü hasarı artışı.
+  ///Oyuncunun büyü hasarı artışı. Toplanmaz, en yüksek olan geçerlidir.
   ///
-  ///Örnek: Veil of Discord açıkken 0.16, kapalıyken 0
-  double get activeSpellAmp {
-    double total = 0;
-    for (final effect in activeEffects) {
-      total += effect.spellAmp;
-    }
-    return total;
-  }
-
-  ///Toplam büyü hasarı artışı. Itemlerde en yüksek olan geçerlidir, açık etkiler eklenir.
-  ///
-  ///Örnek: Kaya (0.08) ve Meteor Hammer (0.12) varsa 0.12, Veil (0.16) açılırsa 0.28
+  ///Örnek: Kaya (0.08) ve Meteor Hammer (0.12) varsa 0.12
   double get spellAmp {
     double highest = 0;
     for (final item in [...inventory, ...consumableItems]) {
       highest = math.max(highest, item.item.bonuses.spellAmp);
     }
-    return highest + activeSpellAmp;
+    return highest;
+  }
+
+  ///Boss'un aldığı büyü hasarının çarpanı.
+  ///Magic resist hasarı azaltır, Veil / Ethereal Blade / Parasma artırır.
+  ///
+  ///Örnek: resist 0 ve açık Veil (0.16) = 1.16
+  ///Örnek: resist 0.25 ve açık Ethereal Blade (0.40) = 0.75 * 1.40 = 1.05
+  double get bossSpellDamageMultiplier {
+    double multiplier = 1 - currentBoss.magicResist;
+    for (final effect in activeEffects) {
+      multiplier *= (1 + effect.extraSpellDamageTaken) * (1 + effect.magicResistReduction);
+    }
+    return multiplier;
   }
   ///-----     End Spell Amp     -----///
 
@@ -434,7 +436,8 @@ class BossBattleProvider extends ChangeNotifier {
         ActiveEffect(
           remainingSeconds: activeProps.duration?.toInt() ?? 0,
           damage: activeProps.activeBonuses.magicalDamage,
-          spellAmp: activeProps.activeBonuses.spellAmp,
+          extraSpellDamageTaken: activeProps.activeBonuses.extraSpellDamageTaken,
+          magicResistReduction: activeProps.activeBonuses.magicResistReduction,
           burstRate: switch (item.item) {
             Items.Orchid => 0.10,
             Items.Bloodthorn => 0.15,
@@ -631,13 +634,12 @@ class BossBattleProvider extends ChangeNotifier {
 
   ///Açık büyülerin ve MKB'nin bu saniyede verdiği hasar.
   ///
-  ///Örnek: 200 büyü hasarı ve 0.24 spell amp = 248
+  ///Örnek: 200 büyü hasarı, Kaya (0.08) ve açık Veil (0.16) = 200 * 1.08 * 1.16 = 250.56
   void _hitWithSpell() {
     final double pierceDamage = getHighestPierceDamage();
 
-    // Calculate the total damage with spell damage, pierce damage, and spell amplification.
     final double rawDamage = spellDamage + pierceDamage;
-    final double totalDamage = rawDamage + (rawDamage * spellAmp) + burstDamage;
+    final double totalDamage = rawDamage * (1 + spellAmp) * bossSpellDamageMultiplier + burstDamage;
     burstDamage = 0;
 
     magicalDamage += totalDamage;

@@ -85,7 +85,7 @@ enum Items {
       manaCost: 50,
       duration: 16,
       activeBonuses: ItemActiveBonuses(
-        spellAmp: 0.16,
+        extraSpellDamageTaken: 0.16,
       ),
     ),
     cost: 1725, 
@@ -183,7 +183,7 @@ enum Items {
       manaCost: 200, 
       duration: 8,
       activeBonuses: ItemActiveBonuses(
-        spellAmp: 0.40,
+        magicResistReduction: 0.40,
         magicalDamage: 25, //200 dps
       ),
     ),
@@ -289,7 +289,7 @@ enum Items {
       duration: 4,
       manaCost: 0,
       activeBonuses: ItemActiveBonuses(
-        spellAmp: 0.20,
+        magicResistReduction: 0.20,
         magicalDamage: 64,
       ),
     ),
@@ -471,12 +471,18 @@ class ItemActiveBonuses {
   final double mana;
   //final double physicalDamage;
   final double magicalDamage;
-  final double spellAmp;
+
+  /// Extra spell damage the boss takes. Example: Veil of Discord = 0.16 (16%)
+  final double extraSpellDamageTaken;
+
+  /// Lowers the boss's magic resistance. Example: Ethereal Blade = 0.40 (40%)
+  final double magicResistReduction;
 
   const ItemActiveBonuses({
     this.mana = 0,
-    this.spellAmp = 0,
     this.magicalDamage = 0,
+    this.extraSpellDamageTaken = 0,
+    this.magicResistReduction = 0,
     //this.physicalDamage = 0,
   });
 }

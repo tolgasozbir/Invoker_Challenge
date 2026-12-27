@@ -1,11 +1,12 @@
 ///Boss savaşında belli bir süre açık kalan etki.
 ///
-///Örnek: Veil of Discord = 16 saniye boyunca 0.16 spell amp
+///Örnek: Veil of Discord = 16 saniye boyunca boss %16 fazla büyü hasarı alır
 class ActiveEffect {
   ActiveEffect({
     required this.remainingSeconds,
     this.damage = 0,
-    this.spellAmp = 0,
+    this.extraSpellDamageTaken = 0,
+    this.magicResistReduction = 0,
     this.manaRegen = 0,
     this.burstRate = 0,
   });
@@ -15,8 +16,11 @@ class ActiveEffect {
   ///Saniyede verilen büyü hasarı. Örnek: Meteor Hammer = 100
   final double damage;
 
-  ///Büyü hasarı artışı. Örnek: Veil of Discord = 0.16 (%16)
-  final double spellAmp;
+  ///Boss'un aldığı büyü hasarındaki artış. Örnek: Veil of Discord = 0.16 (%16)
+  final double extraSpellDamageTaken;
+
+  ///Boss'un magic resist'indeki düşüş. Örnek: Ethereal Blade = 0.40 (%40)
+  final double magicResistReduction;
 
   ///Saniyede verilen ek mana. Örnek: Aghanim's Shard ile Ghost Walk = 10
   final double manaRegen;
