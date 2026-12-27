@@ -139,9 +139,21 @@ class BossBattleProvider extends ChangeNotifier {
   bool isHornSoundPlaying = false;
   bool hornSoundPlayed = false;
   bool hasHornSoundStopped = false;
-  double dps = 0; //Damage Per Seconds
-  double averageDps = 0;
+  double _damageThisSecond = 0; //bu saniyede verilen toplam hasar
+
+  ///Anlık DPS: son 5 saniyede verilen hasarın ortalaması.
+  ///
+  ///Örnek: son 5 saniyede 200, 200, 1200, 200, 200 hasar = 400
+  double dps = 0;
+
+  ///Round boyunca ulaşılan en yüksek 5 saniyelik DPS.
   double maxDps = 0;
+
+  ///Round boyunca saniye başına verilen ortalama hasar.
+  ///
+  ///Örnek: 60 saniyede 60000 hasar = 1000
+  double get averageDps => elapsedTime == 0 ? 0 : (physicalDamage + magicalDamage) / elapsedTime;
+
   double physicalDamage = 0;
   double physicalPercentage = 0;
   double magicalDamage = 0;
@@ -169,10 +181,8 @@ class BossBattleProvider extends ChangeNotifier {
 
   //Circle Values
   int roundUnit = Bosses.values.length;
-  int healthUnit = 48;
   int timeUnits = 180;
   int roundProgress = -1;
-  double healthProgress = 0;
   double timeProgress = 0;
   //
 
@@ -180,7 +190,21 @@ class BossBattleProvider extends ChangeNotifier {
   final bossList = Bosses.values;
   Bosses currentBoss = Bosses.values.first;
   bool currentBossAlive = false;
-  double currentBossHp = 0;
+  late double currentBossHp = currentBoss.health;
+
+  ///Boss'un kaybettiği canın oranı, can dairesi bunu gösterir.
+  ///
+  ///Örnek: 16000 candan 12000 kaldıysa 0.25
+  double get bossLostHpRate => 1 - (currentBossHp / currentBoss.health);
+
+  ///Boss'un canını azaltır. Can 0'ın altına düşmez.
+  ///
+  ///Örnek: 16000 canlı Warlock'a 500 hasar = 15500 can kalır
+  void _damageBoss(double damage) {
+    currentBossHp = math.max(0, currentBossHp - damage);
+    _damageThisSecond += damage;
+  }
+
   bool isWraithKingReincarnated = false;
   bool isWraithKingReviving = false; //canlanma animasyonu sürerken true
 
@@ -520,16 +544,17 @@ class BossBattleProvider extends ChangeNotifier {
 
   //-----     Game Functions    -----//
 
+  ///Bu saniyenin hasarını son 5 saniyeye ekler ve DPS değerlerini günceller.
   void _calcDPS() {
-    final lastHit = dps;
-    last5AttackDamage.insert(0, lastHit);
+    last5AttackDamage.insert(0, _damageThisSecond);
+    _damageThisSecond = 0;
     if (last5AttackDamage.length > 5) {
       last5AttackDamage.removeLast();
     }
     final total = last5AttackDamage.fold<double>(0, (a, b) => a + b);
-    averageDps = total/last5AttackDamage.length;
-    if (maxDps < averageDps) maxDps = averageDps;
-    dps = averageDps;
+    dps = total / last5AttackDamage.length;
+    //Max DPS için 5 saniyelik veri dolmalı
+    if (last5AttackDamage.length == 5 && dps > maxDps) maxDps = dps;
     _calcDamagePercentage();
   }
 
@@ -584,49 +609,19 @@ class BossBattleProvider extends ChangeNotifier {
   // Function to get the highest pierce damage.
   double getHighestPierceDamage() => getHighestModifierValue(AttackModifiers.Pierce);
 
-  /// This function is triggered to perform an auto-hit every second.
-  /// ```dart
-  /// double baseDamage = level * 5 + (0-15)
-  /// ```
-  /// The [health] variable is the quotient of the boss's health value divided by [healthUnit].
-  /// 
-  /// The [totalDamage] variable is the ratio of the base damage to the boss's health.
-  /// 
-  /// [healthProgress] is added as the boss's health reduction progress.
-  /// 
-  /// [dps] adds the damage per second as DPS.
-  /// 
-  /// [currentBossHp] is updated as the boss's new health value.
-  /// 
-  /// this function is called inside the [_timer] object
+  ///Oyuncunun her saniye yaptığı normal vuruş.
+  ///
+  ///Örnek: 98 hasar + %16 Vladmir + 10 rastgele hasar = 123.68, %160 kritikle 197.89
   void _autoHit(){
     final double fullDamage = ((baseDamage+bonusDamage) + (bonusDamageRate * (baseDamage+bonusDamage)) + rng.nextInt(16)) * getHighestCriticalStrikeRate();
-    final double health = currentBoss.health / healthUnit;
-    final double totalDamage = fullDamage /health;
-    healthProgress += totalDamage;
     physicalDamage += fullDamage;
-    dps += fullDamage;
-    currentBossHp = currentBoss.health - (healthProgress * health);
+    _damageBoss(fullDamage);
   }
 
 
-  /// This function calculates the damage when a spell is used.
-  /// ```dart
-  /// double spellDamage = Spells.any.damage
-  /// ```
-  /// [damage] is the amount of damage itself, referred to as [spellDamage].
-  /// 
-  /// The [health] variable is the quotient of the boss's health value divided by [healthUnit].
-  /// 
-  /// The [totalDamage] variable is the ratio of the total damage to the boss's health.
-  /// 
-  /// [healthProgress] is added as the boss's health reduction progress.
-  /// 
-  /// [dps] adds the damage per second as DPS.
-  /// 
-  /// [currentBossHp] is updated as the boss's new health value.
-  /// 
-  ///this function is called inside the [_timer] object
+  ///Açık büyülerin ve MKB'nin bu saniyede verdiği hasar.
+  ///
+  ///Örnek: 200 büyü hasarı ve 0.24 spell amp = 248
   void _hitWithSpell() {
     final double pierceDamage = getHighestPierceDamage();
 
@@ -635,14 +630,8 @@ class BossBattleProvider extends ChangeNotifier {
     final double totalDamage = rawDamage + (rawDamage * spellAmp) + burstDamage;
     burstDamage = 0;
 
-    // Update the DPS and magical damage.
-    dps += totalDamage;
     magicalDamage += totalDamage;
-
-    // Calculate the boss's health progress and update current HP.
-    final double health = currentBoss.health / healthUnit;
-    healthProgress += totalDamage / health;
-    currentBossHp = currentBoss.health - (healthProgress * health);
+    _damageBoss(totalDamage);
   }
 
   ///This function increments the time variable by one to increase the game time.
@@ -671,7 +660,6 @@ class BossBattleProvider extends ChangeNotifier {
     currentBoss = bossList[roundProgress];
     currentBossHp = currentBoss.health;
     SoundManager.instance.playBossEnteringSound(currentBoss);
-    healthProgress = 0;
     timeProgress = 0;
     elapsedTime = 0;
     last5AttackDamage.clear();
@@ -692,7 +680,7 @@ class BossBattleProvider extends ChangeNotifier {
   ///
   ///this function is called inside the [_timer] object
   void _isGameFinished() async {
-    if (healthProgress >= healthUnit) {
+    if (currentBossHp <= 0) {
       if (currentBoss == Bosses.wraith_king && !isWraithKingReincarnated) {
         await wraithKingReincarnation();
         return;
@@ -703,7 +691,6 @@ class BossBattleProvider extends ChangeNotifier {
       started = false;
       _clearActiveEffects();
       isRoundEnding = true; //snap animasyonu boyunca yeni round başlatılmasını engeller
-      currentBossHp = 0; // eksi değer göstermemesi için
       dps = 0;
 
       ///Sonuç değerleri, aşağıdaki animasyon beklemelerinden ÖNCE dondurulur.
@@ -763,7 +750,6 @@ class BossBattleProvider extends ChangeNotifier {
   }
 
   Future<void> wraithKingReincarnation() async {
-    currentBossHp = 0;
     SoundManager.instance.playWraithKingReincarnation();
     isWraithKingReincarnated = true;
     _timer?.cancel();
@@ -774,7 +760,7 @@ class BossBattleProvider extends ChangeNotifier {
     isRoundEnding = true;
     isWraithKingReviving = true;
     updateView();
-    //TODO: 4 5 sn yap ve healthprogressi yükselt
+    //TODO: 4 5 sn yap ve canlandığı canı düşür
     for (int second = 0; second < 3; second++) {
       await Future.delayed(const Duration(seconds: 1));
       //Bu sırada oyundan çıkıldıysa (_reset bayrağı temizler) timer'ı yeniden
@@ -784,7 +770,7 @@ class BossBattleProvider extends ChangeNotifier {
     }
     isRoundEnding = false;
     isWraithKingReviving = false;
-    healthProgress = 30;
+    currentBossHp = currentBoss.health * 0.375; //canının %37.5'i ile geri döner
     started = true;
     timerFn();
     updateView();
@@ -803,7 +789,7 @@ class BossBattleProvider extends ChangeNotifier {
       boss: boss.getDbName,
       time: elapsedTime,
       averageDps: averageDps,
-      maxDps: maxDps,
+      maxDps: math.max(maxDps, averageDps), //5 saniyeden kısa süren roundlarda maxDps 0 kalır
       physicalDamage: physicalDamage,
       magicalDamage: magicalDamage,
       items: inventory.map((e) => e.item.getName).toList(),
@@ -874,7 +860,6 @@ class BossBattleProvider extends ChangeNotifier {
   void timerFn() {
     if (_timer != null) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      dps = 0;
       _increaseTime();
       _autoHit();
       _hitWithSpell();
@@ -902,7 +887,6 @@ class BossBattleProvider extends ChangeNotifier {
     hornSoundPlayed = false;
     hasHornSoundStopped = false;
     dps = 0;
-    averageDps = 0;
     maxDps = 0;
     physicalDamage = 0;
     physicalPercentage = 0;
@@ -911,7 +895,6 @@ class BossBattleProvider extends ChangeNotifier {
     last5AttackDamage.clear();
     elapsedTime = 0;
     roundProgress = -1;
-    healthProgress = 0;
     timeProgress = 0;
     _resetCooldowns();
     _castedAbility.clear();
@@ -920,6 +903,7 @@ class BossBattleProvider extends ChangeNotifier {
     snapIsDone = true;
     currentBossAlive = false;
     currentBoss = Bosses.values.first;
+    currentBossHp = currentBoss.health;
     isWraithKingReincarnated = false;
     isWraithKingReviving = false;
     _clearActiveEffects();

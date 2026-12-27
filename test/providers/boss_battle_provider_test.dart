@@ -20,6 +20,7 @@ void main() {
 
   void startRound({Bosses boss = Bosses.pudge}) {
     provider.currentBoss = boss;
+    provider.currentBossHp = boss.health;
     provider.started = true;
     provider.timerFn();
   }
@@ -31,8 +32,7 @@ void main() {
     return newItem;
   }
 
-  //Fills the boss's lost health so it dies on the next tick
-  void killBossOnNextTick() => provider.healthProgress = provider.healthUnit.toDouble();
+  void killBossOnNextTick() => provider.currentBossHp = 1;
 
   setUp(() {
     setLevel(10);
@@ -239,6 +239,80 @@ void main() {
       expect(provider.isWraithKingReviving, false);
       expect(provider.activeEffects.single.spellAmp, 0.16);
       expect(provider.activeEffects.single.remainingSeconds, 12);
+      provider.disposeGame();
+    });
+  });
+
+  group('boss health', () {
+    test('is full before the first round', () {
+      expect(provider.bossLostHpRate, 0);
+    });
+
+    testWidgets('drops by the damage dealt', (tester) async {
+      startRound();
+      giveAndUse(Items.Dagon1);
+      await tester.pump(const Duration(seconds: 10));
+      final dealt = provider.physicalDamage + provider.magicalDamage;
+      expect(provider.currentBossHp, closeTo(Bosses.pudge.health - dealt, 0.001));
+      expect(provider.bossLostHpRate, closeTo(dealt / Bosses.pudge.health, 0.001));
+      provider.disposeGame();
+    });
+
+    testWidgets('never goes below zero and ends the round', (tester) async {
+      startRound();
+      killBossOnNextTick();
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.currentBossHp, 0);
+      expect(provider.bossLostHpRate, 1);
+      expect(provider.started, false);
+      provider.disposeGame();
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('Wraith King comes back with 45000 health', (tester) async {
+      startRound(boss: Bosses.wraith_king);
+      killBossOnNextTick();
+      for (int i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(provider.started, true);
+      expect(provider.currentBossHp, 45000);
+      provider.disposeGame();
+    });
+  });
+
+  group('dps', () {
+    double totalDamage() => provider.physicalDamage + provider.magicalDamage;
+
+    testWidgets('is the average of the last 5 seconds', (tester) async {
+      startRound();
+      await tester.pump(const Duration(seconds: 7));
+      final before = totalDamage();
+      giveAndUse(Items.Dagon1);
+      await tester.pump(const Duration(seconds: 5));
+      expect(provider.dps, closeTo((totalDamage() - before) / 5, 0.001));
+      provider.disposeGame();
+    });
+
+    testWidgets('average covers the whole round', (tester) async {
+      startRound();
+      expect(provider.averageDps, 0);
+      giveAndUse(Items.Dagon1);
+      await tester.pump(const Duration(seconds: 20));
+      expect(provider.averageDps, closeTo(totalDamage() / 20, 0.001));
+      provider.disposeGame();
+    });
+
+    testWidgets('max is not inflated by a big first hit', (tester) async {
+      startRound();
+      giveAndUse(Items.Dagon1);
+      await tester.pump(const Duration(seconds: 4));
+      expect(provider.maxDps, 0);
+      await tester.pump(const Duration(seconds: 1));
+      final firstFiveSeconds = totalDamage() / 5;
+      expect(provider.maxDps, closeTo(firstFiveSeconds, 0.001));
+      await tester.pump(const Duration(seconds: 10));
+      expect(provider.maxDps, closeTo(firstFiveSeconds, 0.001));
       provider.disposeGame();
     });
   });
