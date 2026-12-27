@@ -66,6 +66,51 @@ void main() {
     });
   });
 
+  group('duplicate items', () {
+    test('Vladmir increases base damage only', () {
+      giveItems([Items.Phase_boots, Items.Vladmirs_offering]);
+      expect(provider.bonusDamage, closeTo(18 + 80 * 0.16, 0.001));
+
+      setLevel(30);
+      provider.inventory.clear();
+      giveItems([Items.Daedalus, Items.Divine_rapier, Items.Vladmirs_offering]);
+      expect(provider.baseDamage + provider.bonusDamage, closeTo(555.2, 0.001));
+    });
+
+    test('a second Vladmir only adds mana regen', () {
+      giveItems([Items.Vladmirs_offering, Items.Vladmirs_offering]);
+      expect(provider.bonusDamageRate, 0.16);
+      expect(provider.baseManaRegen, closeTo(6.6 + 1.75 * 2, 0.001));
+    });
+
+    test('the highest of Kaya and Meteor Hammer is used', () {
+      giveItems([Items.Kaya, Items.Meteor_hammer, Items.Kaya]);
+      expect(provider.spellAmp, closeTo(0.12, 0.001));
+      expect(provider.manaRegenMultiplier, closeTo(0.50, 0.001));
+    });
+
+    //Share of rolls that proc, measured over many attempts
+    double procShare(double Function() roll, double normalValue) {
+      const rolls = 20000;
+      int procs = 0;
+      for (int i = 0; i < rolls; i++) {
+        if (roll() > normalValue) procs++;
+      }
+      return procs / rolls;
+    }
+
+    test('two Monkey King Bars keep a 40% pierce chance but add damage', () {
+      giveItems([Items.Monkey_king_bar, Items.Monkey_king_bar]);
+      expect(provider.bonusDamage, 96);
+      expect(procShare(provider.getHighestPierceDamage, 0), closeTo(0.40, 0.03));
+    });
+
+    test('two Daedalus roll separately for a 36% crit chance', () {
+      giveItems([Items.Daedalus, Items.Daedalus]);
+      expect(procShare(provider.getHighestCriticalStrikeRate, 1), closeTo(0.36, 0.03));
+    });
+  });
+
   group('mana', () {
     test('max mana includes the level 10 talent', () {
       setLevel(9);

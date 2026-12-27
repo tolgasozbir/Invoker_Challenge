@@ -29,9 +29,8 @@ class BossBattleProvider extends ChangeNotifier {
   //
   //Örnek: 10. seviye, envanterde Phase Boots (+18) ve Vladmir (%16) var
   //  Seviyeden gelen hasar (baseDamage)       = 80
-  //  Itemlerden gelen hasar (bonusDamage)     = 18
-  //  Yüzdelik artış (bonusDamageRate)         = 0.16
-  //  Toplam = (80 + 18) * 1.16 = 113.68
+  //  Itemlerden gelen hasar (bonusDamage)     = 18 + (80 * 0.16) = 30.8
+  //  Toplam = 80 + 30.8 = 110.8
   //
   //Vuruş anında bu toplama 0-15 arası rastgele hasar eklenir,
   //kritik gelirse sonuç kritik oranıyla çarpılır (bkz. [_autoHit]).
@@ -45,26 +44,26 @@ class BossBattleProvider extends ChangeNotifier {
     return level >= 25 ? damage * 2 : damage;
   }
 
-  ///Itemlerden gelen sabit hasarın toplamı.
+  ///Itemlerden gelen hasar. Yüzdelik artış sadece [baseDamage] üzerinden hesaplanır.
   ///
-  ///Örnek: Phase Boots (18) + Daedalus (56) = 74
+  ///Örnek: 10. seviye (80), Phase Boots ve Vladmir = 18 + (80 * 0.16) = 30.8
   double get bonusDamage {
-    double total = 0;
+    double total = baseDamage * bonusDamageRate;
     for (final item in [...inventory, ...consumableItems]) {
       total += item.item.bonuses.damage;
     }
     return total;
   }
 
-  ///Itemlerden gelen yüzdelik hasar artışı. Sadece fiziksel hasarı etkiler.
+  ///Itemlerden gelen yüzdelik hasar artışı. Toplanmaz, en yüksek olan geçerlidir.
   ///
   ///Örnek: Vladmir varsa 0.16 (%16), yoksa 0
   double get bonusDamageRate {
-    double total = 0;
+    double highest = 0;
     for (final item in [...inventory, ...consumableItems]) {
-      total += item.item.bonuses.bonusDamageRate;
+      highest = math.max(highest, item.item.bonuses.bonusDamageRate);
     }
-    return total;
+    return highest;
   }
   ///-----     End Attack Damage     -----///
 
@@ -120,15 +119,15 @@ class BossBattleProvider extends ChangeNotifier {
     return total;
   }
 
-  ///Toplam büyü hasarı artışı: envanterdeki itemler + açık olan süreli itemler.
+  ///Toplam büyü hasarı artışı. Itemlerde en yüksek olan geçerlidir, açık etkiler eklenir.
   ///
-  ///Örnek: Kaya (0.08) + açık Veil (0.16) = 0.24, yani büyüler %24 fazla vurur
+  ///Örnek: Kaya (0.08) ve Meteor Hammer (0.12) varsa 0.12, Veil (0.16) açılırsa 0.28
   double get spellAmp {
-    double total = activeSpellAmp;
+    double highest = 0;
     for (final item in [...inventory, ...consumableItems]) {
-      total += item.item.bonuses.spellAmp;
+      highest = math.max(highest, item.item.bonuses.spellAmp);
     }
-    return total;
+    return highest + activeSpellAmp;
   }
   ///-----     End Spell Amp     -----///
 
@@ -256,15 +255,15 @@ class BossBattleProvider extends ChangeNotifier {
     return total;
   }
 
-  ///Itemlerden gelen yüzdelik regen artışı.
+  ///Itemlerden gelen yüzdelik regen artışı. Toplanmaz, en yüksek olan geçerlidir.
   ///
-  ///Örnek: Kaya varsa 0.24 (%24), yoksa 0
+  ///Örnek: Kaya (0.24) ve Meteor Hammer (0.50) varsa 0.50
   double get manaRegenMultiplier {
-    double total = 0;
+    double highest = 0;
     for (final item in [...inventory, ...consumableItems]) {
-      total += item.item.bonuses.manaRegenAmp;
+      highest = math.max(highest, item.item.bonuses.manaRegenAmp);
     }
-    return total;
+    return highest;
   }
 
   ///Aghanim's Shard varken Ghost Walk'un verdiği regen. Açıkken 10, kapalıyken 0.
@@ -577,9 +576,12 @@ class BossBattleProvider extends ChangeNotifier {
     // Initial value is 100 for critical strike rate (1x normal), 0 for pierce damage.
     int highestValue = modifierType == AttackModifiers.CriticalStrike ? 100 : 0;
 
-    // Iterate through each item in the inventory.
-    for (final element in inventory) {
-      final itemProcModifier = element.item.itemProcModifier;
+    final items = inventory.map((element) => element.item);
+    //Delici vuruşta aynı item tek zar atar, kritikte her biri ayrı zar atar.
+    //Örnek: iki MKB = %40 şans, iki Daedalus = %36 şans
+    final rollingItems = modifierType == AttackModifiers.Pierce ? items.toSet() : items;
+    for (final item in rollingItems) {
+      final itemProcModifier = item.itemProcModifier;
 
       // Continue if the item does not have a proc modifier.
       if (itemProcModifier == null) {
@@ -619,9 +621,9 @@ class BossBattleProvider extends ChangeNotifier {
 
   ///Oyuncunun her saniye yaptığı normal vuruş.
   ///
-  ///Örnek: 98 hasar + %16 Vladmir + 10 rastgele hasar = 123.68, %160 kritikle 197.89
+  ///Örnek: 80 + 30.8 + 10 rastgele hasar = 120.8, %160 kritikle 193.28
   void _autoHit(){
-    final double fullDamage = ((baseDamage+bonusDamage) + (bonusDamageRate * (baseDamage+bonusDamage)) + rng.nextInt(16)) * getHighestCriticalStrikeRate();
+    final double fullDamage = (baseDamage + bonusDamage + rng.nextInt(16)) * getHighestCriticalStrikeRate();
     physicalDamage += fullDamage;
     _damageBoss(fullDamage);
   }
