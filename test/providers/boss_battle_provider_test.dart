@@ -534,6 +534,48 @@ void main() {
   });
 
   group('shop', () {
+    test('items that add nothing twice can be owned once', () {
+      for (final item in [
+        Items.Kaya,
+        Items.Meteor_hammer,
+        Items.Veil_of_discord,
+        Items.Hand_of_midas,
+        Items.Ethereal_blade,
+      ]) {
+        provider.inventory.clear();
+        expect(provider.isBuyOnceItemOwned(item), false);
+        giveItems([item]);
+        expect(provider.isBuyOnceItemOwned(item), true);
+      }
+    });
+
+    test('Kaya can be upgraded to Meteor Hammer but not bought next to it', () {
+      giveItems([Items.Kaya]);
+      expect(provider.isBuyOnceItemOwned(Items.Meteor_hammer), false);
+      provider.inventory.clear();
+      giveItems([Items.Meteor_hammer]);
+      expect(provider.isBuyOnceItemOwned(Items.Kaya), true);
+    });
+
+    test('other items can be bought more than once', () {
+      giveItems([Items.Vladmirs_offering, Items.Daedalus]);
+      expect(provider.isBuyOnceItemOwned(Items.Vladmirs_offering), false);
+      expect(provider.isBuyOnceItemOwned(Items.Daedalus), false);
+      expect(provider.isBuyOnceItemOwned(Items.Crystalys), false);
+    });
+
+    testWidgets('Arcane Boots share their cooldown', (tester) async {
+      final second = Item(item: Items.Arcane_boots);
+      provider.inventory.add(second);
+      startRound();
+      provider.currentMana = 1000;
+      giveAndUse(Items.Arcane_boots);
+      expect(provider.currentMana, 1175);
+      provider.onPressedItem(second);
+      expect(provider.currentMana, 1175);
+      provider.disposeGame();
+    });
+
     test('buying and selling updates gold and refills mana', () {
       final boots = Item(item: Items.Arcane_boots);
       provider.userGold = 2000;

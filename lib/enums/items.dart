@@ -89,6 +89,7 @@ enum Items {
       ),
     ),
     cost: 1725, 
+    buyOnce: true,
     hasSound: true,
   ),
 
@@ -99,12 +100,14 @@ enum Items {
     ),
     activeProps: ItemActiveProps(),
     cost: 2050,
+    buyOnce: true,
   ),
 
   Hand_of_midas(
     bonuses: ItemBonuses(),
     activeProps: ItemActiveProps(),
     cost: 2200,
+    buyOnce: true,
     hasSound: true,
   ),
 
@@ -132,6 +135,7 @@ enum Items {
       ),
     ),
     cost: 2950,
+    buyOnce: true,
     hasSound: true,
     requiredItems: [Items.Kaya],
   ),
@@ -188,6 +192,7 @@ enum Items {
       ),
     ),
     cost: 5375, 
+    buyOnce: true,
     hasSound: true,
     requiredItems: [Items.Aether_lens],
   ),
@@ -428,6 +433,7 @@ enum Items {
     required this.cost, 
     this.hasSound = false, 
     this.consumable = false,
+    this.buyOnce = false,
     this.isVisibleInShop = true,
     this.itemProcModifier,
     this.requiredItems,
@@ -442,6 +448,9 @@ enum Items {
   final bool hasSound;
 
   final bool consumable;
+
+  /// Whether only one can be owned at a time. Example: Kaya
+  final bool buyOnce;
 
   final bool isVisibleInShop;
 

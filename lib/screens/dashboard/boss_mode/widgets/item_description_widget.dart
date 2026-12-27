@@ -29,8 +29,6 @@ class ItemDescriptionWidget extends StatefulWidget {
 
 class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
 
-  final List<Items> onceBuyableItems = const [Items.Dagon, Items.Ethereal_blade];
-
   Map<String, Items>? upgradableItem;
   static const _upgradableItems = [
     {
@@ -339,11 +337,9 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
       );
       return;
     }
-    if (onceBuyableItems.contains(widget.item.item)) {
-      if (isItemInInventory(provider, widget.item.item)) {
-        showSnackBarAndPlaySound(message: LocaleKeys.snackbarMessages_sbSinglePurchase.locale);
-        return;
-      }
+    if (provider.isBuyOnceItemOwned(widget.item.item)) {
+      showSnackBarAndPlaySound(message: LocaleKeys.snackbarMessages_sbSinglePurchase.locale);
+      return;
     }
     if (existingItems.isNotEmpty) {
       provider.upgradeItem(widget.item, widget.item.item.cost - totalItemDiscount, existingItems);

@@ -427,6 +427,17 @@ class BossBattleProvider extends ChangeNotifier {
     updateView();
   }
 
+  ///Tek sefer alınabilen item'ın kendisi veya yükseltilmiş hali envanterde mi?
+  ///
+  ///Örnek: Meteor Hammer varken Kaya alınamaz
+  bool isBuyOnceItemOwned(Items item) {
+    if (!item.buyOnce) return false;
+    return inventory.any((element) {
+      final isUpgradeOfItem = element.item.requiredItems?.contains(item) ?? false;
+      return element.item == item || isUpgradeOfItem;
+    });
+  }
+
   void applyCooldownForSimilarItems(List<Items> group) {
     for (final item in inventory) {
       if (group.contains(item.item)) {
@@ -456,6 +467,7 @@ class BossBattleProvider extends ChangeNotifier {
       }
 
       if (item.item == Items.Arcane_boots) {
+        applyCooldownForSimilarItems([Items.Arcane_boots]);
         _useArcaneBoots(item);
         return;
       } else if (item.item == Items.Refresher_orb) {
