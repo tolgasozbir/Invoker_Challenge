@@ -1,4 +1,6 @@
+import 'package:dota2_invoker_game/enums/Bosses.dart';
 import 'package:dota2_invoker_game/enums/items.dart';
+import 'package:dota2_invoker_game/enums/spells.dart';
 import 'package:dota2_invoker_game/models/Item.dart';
 import 'package:dota2_invoker_game/providers/boss_battle_provider.dart';
 import 'package:dota2_invoker_game/services/user_manager.dart';
@@ -15,6 +17,22 @@ void main() {
       list.add(Item(item: item));
     }
   }
+
+  void startRound({Bosses boss = Bosses.pudge}) {
+    provider.currentBoss = boss;
+    provider.started = true;
+    provider.timerFn();
+  }
+
+  Item giveAndUse(Items item) {
+    final newItem = Item(item: item);
+    provider.inventory.add(newItem);
+    provider.onPressedItem(newItem);
+    return newItem;
+  }
+
+  //Fills the boss's lost health so it dies on the next tick
+  void killBossOnNextTick() => provider.healthProgress = provider.healthUnit.toDouble();
 
   setUp(() {
     setLevel(10);
@@ -73,43 +91,47 @@ void main() {
   });
 
   group('Ghost Walk mana regen', () {
-    void castGhostWalk() {
-      provider.started = true;
-      provider.isLastClickGhostWalk = true;
-      provider.ghostWalkManaRegen();
+    Future<void> castGhostWalk(WidgetTester tester) async {
+      provider.onPressedAbility(Spell.ghost_walk);
+      await tester.pump(const Duration(milliseconds: 1));
     }
 
     testWidgets('adds a flat 10 even with Kaya and ends after 15 seconds', (tester) async {
-      giveItems([Items.Kaya]);
+      giveItems([Items.Kaya, Items.Aghanims_shard]);
       final normalRegen = provider.manaRegen;
-      castGhostWalk();
+      startRound();
+      await castGhostWalk(tester);
       expect(provider.manaRegen, closeTo(normalRegen + 10, 0.001));
       await tester.pump(const Duration(seconds: 14));
       expect(provider.manaRegen, closeTo(normalRegen + 10, 0.001));
       await tester.pump(const Duration(seconds: 1));
       expect(provider.manaRegen, normalRegen);
+      provider.disposeGame();
+    });
+
+    testWidgets("needs Aghanim's Shard", (tester) async {
+      final normalRegen = provider.manaRegen;
+      startRound();
+      await castGhostWalk(tester);
+      expect(provider.manaRegen, normalRegen);
+      provider.disposeGame();
     });
 
     testWidgets('ends when another spell or item is used', (tester) async {
+      giveItems([Items.Aghanims_shard]);
       final normalRegen = provider.manaRegen;
-      castGhostWalk();
-      provider.isLastClickGhostWalk = false;
-      await tester.pump(const Duration(seconds: 1));
+      startRound();
+      await castGhostWalk(tester);
+      provider.onPressedAbility(Spell.alacrity);
       expect(provider.manaRegen, normalRegen);
-    });
+      await tester.pump(const Duration(milliseconds: 1));
 
-    testWidgets('does not reduce regen in the next round', (tester) async {
-      final normalRegen = provider.manaRegen;
-      castGhostWalk();
-      await tester.pump(const Duration(seconds: 5));
-
-      provider.started = false; //boss died
-      await tester.pump(const Duration(seconds: 4));
+      provider.spellCooldowns[Spell.values.indexOf(Spell.ghost_walk)].resetCooldown();
+      await castGhostWalk(tester);
+      expect(provider.manaRegen, closeTo(normalRegen + 10, 0.001));
+      giveAndUse(Items.Dagon1);
       expect(provider.manaRegen, normalRegen);
-
-      provider.started = true; //next round
-      await tester.pump(const Duration(seconds: 15));
-      expect(provider.manaRegen, normalRegen);
+      provider.disposeGame();
     });
   });
 
@@ -121,29 +143,103 @@ void main() {
     });
 
     testWidgets('Veil adds to Kaya for 16 seconds', (tester) async {
-      final veil = Item(item: Items.Veil_of_discord);
       giveItems([Items.Kaya]);
-      provider.inventory.add(veil);
-      provider.started = true;
-
-      provider.onPressedItem(veil);
+      startRound();
+      giveAndUse(Items.Veil_of_discord);
       expect(provider.spellAmp, closeTo(0.24, 0.001));
       await tester.pump(const Duration(seconds: 15));
       expect(provider.spellAmp, closeTo(0.24, 0.001));
       await tester.pump(const Duration(seconds: 1));
       expect(provider.spellAmp, closeTo(0.08, 0.001));
+      provider.disposeGame();
+    });
+  });
+
+  group('active effects', () {
+    //level 10 adds 20% to spell damage
+    const iceWallHit = 48 * 1.2;
+
+    testWidgets('Ice Wall hits once per second for 9 seconds', (tester) async {
+      startRound();
+      provider.onPressedAbility(Spell.ice_wall);
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.pump(const Duration(seconds: 5));
+      expect(provider.magicalDamage, closeTo(iceWallHit * 5, 0.001));
+      await tester.pump(const Duration(seconds: 10));
+      expect(provider.magicalDamage, closeTo(iceWallHit * 9, 0.001));
+      provider.disposeGame();
     });
 
-    testWidgets('Kaya bought between rounds survives an old Veil ending', (tester) async {
-      final veil = Item(item: Items.Veil_of_discord);
-      provider.inventory.add(veil);
-      provider.started = true;
-      provider.onPressedItem(veil);
+    testWidgets('Dagon hits once and is increased by spell amp', (tester) async {
+      giveItems([Items.Kaya]);
+      startRound();
+      giveAndUse(Items.Dagon1);
+      await tester.pump(const Duration(seconds: 3));
+      expect(provider.magicalDamage, closeTo(640 * 1.08, 0.001));
+      provider.disposeGame();
+    });
 
-      provider.started = false; //boss died
-      provider.addItemToInventory(Item(item: Items.Kaya));
-      await tester.pump(const Duration(seconds: 16));
-      expect(provider.spellAmp, closeTo(0.08, 0.001));
+    testWidgets('are cleared when the boss dies', (tester) async {
+      startRound();
+      giveAndUse(Items.Veil_of_discord);
+      provider.onPressedAbility(Spell.ice_wall);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(provider.activeEffects, hasLength(2));
+
+      killBossOnNextTick();
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.started, false);
+      expect(provider.activeEffects, isEmpty);
+      expect(provider.spellAmp, 0);
+      provider.disposeGame();
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a spell that has not landed is lost when the boss dies', (tester) async {
+      startRound();
+      provider.onPressedAbility(Spell.emp);
+      killBossOnNextTick();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      expect(provider.activeEffects, isEmpty);
+      provider.disposeGame();
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    for (final (item, rate) in [(Items.Orchid, 0.10), (Items.Bloodthorn, 0.15)]) {
+      testWidgets('${item.name} bursts once without spell amp', (tester) async {
+        giveItems([Items.Kaya]);
+        startRound();
+        giveAndUse(item);
+        await tester.pump(const Duration(seconds: 5));
+        final magicalBefore = provider.magicalDamage;
+        final dealt = provider.physicalDamage + magicalBefore;
+
+        await tester.pump(const Duration(seconds: 1));
+        expect(provider.magicalDamage - magicalBefore, closeTo(dealt * rate, 0.001));
+        await tester.pump(const Duration(seconds: 1));
+        expect(provider.magicalDamage - magicalBefore, closeTo(dealt * rate, 0.001));
+        provider.disposeGame();
+      });
+    }
+
+    testWidgets('keep running out while Wraith King revives', (tester) async {
+      startRound(boss: Bosses.wraith_king);
+      giveAndUse(Items.Veil_of_discord); //16 seconds
+      giveAndUse(Items.Witch_blade); //4 seconds
+      killBossOnNextTick();
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.isWraithKingReviving, true);
+      expect(provider.activeEffects, hasLength(2));
+
+      for (int i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(provider.started, true);
+      expect(provider.isWraithKingReviving, false);
+      expect(provider.activeEffects.single.spellAmp, 0.16);
+      expect(provider.activeEffects.single.remainingSeconds, 12);
+      provider.disposeGame();
     });
   });
 

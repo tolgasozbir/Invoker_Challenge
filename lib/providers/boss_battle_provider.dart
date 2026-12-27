@@ -12,6 +12,7 @@ import '../enums/items.dart';
 import '../enums/spells.dart';
 import '../models/Item.dart';
 import '../models/ability.dart';
+import '../models/active_effect.dart';
 import '../models/score_models/boss_battle.dart';
 import '../services/achievement_manager.dart';
 import '../services/sound_manager.dart';
@@ -67,11 +68,57 @@ class BossBattleProvider extends ChangeNotifier {
   }
   ///-----     End Attack Damage     -----///
 
+  ///-----     Active Effects     -----///
+  ///Şu an açık olan süreli etkiler. Round bitince boşaltılır.
+  ///
+  ///Örnek: Ice Wall (9 sn) ve Veil (16 sn) kullanıldıysa listede 2 etki vardır.
+  final List<ActiveEffect> activeEffects = [];
+
+  ///Orchid veya Bloodthorn bitince bir sonraki vuruşa eklenecek hasar.
+  double burstDamage = 0;
+
+  ///Açık olan etkilerin saniyede verdiği toplam büyü hasarı.
+  ///
+  ///Örnek: Meteor Hammer (100) + Witch Blade (40) = 140
+  double get spellDamage {
+    double total = 0;
+    for (final effect in activeEffects) {
+      total += effect.damage;
+    }
+    return total;
+  }
+
+  ///Her saniye açık etkilerin süresini 1 azaltır, süresi dolanları kaldırır.
+  ///
+  ///Örnek: Orchid biterken son 5 saniyede 5000 hasar verildiyse 500 hasar patlar.
+  void _updateActiveEffects() {
+    final recentDamage = last5AttackDamage.fold<double>(0, (a, b) => a + b);
+    for (final effect in activeEffects) {
+      effect.remainingSeconds--;
+      if (effect.remainingSeconds == 0) {
+        burstDamage += recentDamage * effect.burstRate;
+      }
+    }
+    activeEffects.removeWhere((effect) => effect.remainingSeconds <= 0);
+  }
+
+  void _clearActiveEffects() {
+    activeEffects.clear();
+    burstDamage = 0;
+  }
+  ///-----     End Active Effects     -----///
+
   ///-----     Spell Amp     -----///
   ///Açık olan süreli itemlerin verdiği büyü hasarı artışı.
   ///
   ///Örnek: Veil of Discord açıkken 0.16, kapalıyken 0
-  double activeSpellAmp = 0;
+  double get activeSpellAmp {
+    double total = 0;
+    for (final effect in activeEffects) {
+      total += effect.spellAmp;
+    }
+    return total;
+  }
 
   ///Toplam büyü hasarı artışı: envanterdeki itemler + açık olan süreli itemler.
   ///
@@ -92,7 +139,6 @@ class BossBattleProvider extends ChangeNotifier {
   bool isHornSoundPlaying = false;
   bool hornSoundPlayed = false;
   bool hasHornSoundStopped = false;
-  double spellDamage = 0; //Ability Damage
   double dps = 0; //Damage Per Seconds
   double averageDps = 0;
   double maxDps = 0;
@@ -136,6 +182,7 @@ class BossBattleProvider extends ChangeNotifier {
   bool currentBossAlive = false;
   double currentBossHp = 0;
   bool isWraithKingReincarnated = false;
+  bool isWraithKingReviving = false; //canlanma animasyonu sürerken true
 
   ///--- Snap Boss ---///
   ///Boss shattering effect upon boss's death
@@ -197,7 +244,18 @@ class BossBattleProvider extends ChangeNotifier {
   }
 
   ///Aghanim's Shard varken Ghost Walk'un verdiği regen. Açıkken 10, kapalıyken 0.
-  double ghostWalkManaRegenBonus = 0;
+  double get ghostWalkManaRegenBonus {
+    double total = 0;
+    for (final effect in activeEffects) {
+      total += effect.manaRegen;
+    }
+    return total;
+  }
+
+  ///Başka bir yetenek veya item kullanılınca Ghost Walk'un mana regen'ini kapatır.
+  void _endGhostWalkManaRegen() {
+    activeEffects.removeWhere((effect) => effect.manaRegen > 0);
+  }
 
   ///Saniyede yenilenen toplam mana.
   ///
@@ -316,7 +374,7 @@ class BossBattleProvider extends ChangeNotifier {
     }
   }
 
-  void onPressedItem(Item item) async {
+  void onPressedItem(Item item) {
     if (!started) { // If the started variable is false, play a meep merp sound and return from the function.
       SoundManager.instance.playMeepMerp();
       return;
@@ -325,7 +383,7 @@ class BossBattleProvider extends ChangeNotifier {
     final bool isItemUsed = item.onPressed(currentMana);
 
     if (isItemUsed) {
-      isLastClickGhostWalk = false;
+      _endGhostWalkManaRegen();
       _spendMana(item.item.activeProps.manaCost ?? 0);
 
       if (item.item.hasSound) {
@@ -342,42 +400,27 @@ class BossBattleProvider extends ChangeNotifier {
       } else if (item.item == Items.Refresher_orb) {
         _useRefresherOrb(item);
         return;
-      } else if (item.item == Items.Bloodthorn) {
-        _useBloodThorn();
+      } else if (item.item == Items.Bloodthorn || item.item == Items.Orchid) {
         applyCooldownForSimilarItems([Items.Bloodthorn, Items.Orchid]);
-      }
-      else if (item.item == Items.Orchid) {
-        _useOrchid();
-        applyCooldownForSimilarItems([Items.Bloodthorn, Items.Orchid]);
-        return;
-      }
-      else if (item.item == Items.Witch_blade || item.item == Items.Parasma) {
+      } else if (item.item == Items.Witch_blade || item.item == Items.Parasma) {
         applyCooldownForSimilarItems([Items.Witch_blade, Items.Parasma]);
       }
-      _modifyBonuses(item, true);
-      await Future.delayed(
-        Duration(seconds: item.item.activeProps.duration?.toInt() ?? 0), 
-        () => _modifyBonuses(item, false),
+
+      final activeProps = item.item.activeProps;
+      activeEffects.add(
+        ActiveEffect(
+          remainingSeconds: activeProps.duration?.toInt() ?? 0,
+          damage: activeProps.activeBonuses.magicalDamage,
+          spellAmp: activeProps.activeBonuses.spellAmp,
+          burstRate: switch (item.item) {
+            Items.Orchid => 0.10,
+            Items.Bloodthorn => 0.15,
+            _ => 0,
+          },
+        ),
       );
+      updateView();
     }
-  }
-
-  void _useBloodThorn() {
-    final duration = Duration(seconds: Items.Bloodthorn.activeProps.duration?.toInt() ?? 0);
-    Future.delayed(duration, () {
-      final burnDamage = last5AttackDamage.fold<double>(0, (a, b) => a + b) * 0.15;
-      spellDamage += burnDamage;
-      Future.delayed(Durations.extralong4, () => spellDamage -= burnDamage);
-    });
-  }
-
-  void _useOrchid() {
-    final duration = Duration(seconds: Items.Orchid.activeProps.duration?.toInt() ?? 0);
-    Future.delayed(duration, () {
-      final burnDamage = last5AttackDamage.fold<double>(0, (a, b) => a + b) * 0.10;
-      spellDamage += burnDamage;
-      Future.delayed(Durations.extralong4, () => spellDamage -= burnDamage);
-    });
   }
 
   void _useArcaneBoots(Item item) {
@@ -413,16 +456,6 @@ class BossBattleProvider extends ChangeNotifier {
   //   }
   // }
 
-  void _modifyBonuses(Item item, bool apply) {
-    final activeBonuses = item.item.activeProps.activeBonuses;
-
-    final multiplier = apply ? 1 : -1;
-
-    spellDamage += multiplier * activeBonuses.magicalDamage;
-    activeSpellAmp += multiplier * activeBonuses.spellAmp;
-    updateView();
-  }
-
   ///-----     End Inventory - Items     -----///
 
 
@@ -452,23 +485,6 @@ class BossBattleProvider extends ChangeNotifier {
   //Return A list of Ability objects representing spell cooldowns.
   List<Ability> spellCooldowns = Spell.values.map((e) => Ability(spell: e)).toList();
 
-  bool isLastClickGhostWalk = false; //ghost walk'da mı değilmi diye kontrol ediyoruz shard varsa ve ghost walkdaysa mana regenleniyor
-  ///Ghost Walk'un mana regen bonusunu açar.
-  ///
-  ///15 saniye dolunca, başka bir yetenek/item kullanılınca veya round bitince kapanır.
-  void ghostWalkManaRegen() {
-    ghostWalkManaRegenBonus = 10;
-
-    var time = 0;
-    Timer.periodic(const Duration(seconds: 1), (timer) {
-      time++;
-      if (time >= 15 || !isLastClickGhostWalk || !started) {
-        timer.cancel();
-        ghostWalkManaRegenBonus = 0;
-      }
-    });
-  }
-
   //Executed when a spell button is pressed.
   void onPressedAbility(Spell spell) async {
     if (!started) { // If the started variable is false, play a meep merp sound and return from the function.
@@ -478,12 +494,14 @@ class BossBattleProvider extends ChangeNotifier {
     final index = Spell.values.indexOf(spell); // Gets the index number of the selected spell.
     final bool isAbilityUsed = spellCooldowns[index].onPressed(currentMana); // Checks if the selected spell can be used, and assigns true to the isAbilityUsed variable if it can.
     if (isAbilityUsed) { // If the selected spell was used
-      isLastClickGhostWalk = spell == Spell.ghost_walk;
+      _endGhostWalkManaRegen();
       _spendMana(spell.mana); // Mana is spent equal to the mana value of the chosen spell.
       final double abilityDamageMultiplier = spell.damage * ((UserManager.instance.user.level + (hasAghanimScepter ? 1 : 0)) * 0.02); //max level 0.6 - %60
       double fullDamage = spell.damage + abilityDamageMultiplier;
       updateView(); // Update the player's view.
       await Future.delayed(spell.effectDelay);
+      //Büyü inmeden round bittiyse etkisi olmaz
+      if (!started && !isWraithKingReviving) return;
       if (hasAghanimShard && spell == Spell.emp) {
         _addMana(225);
         updateView();
@@ -492,10 +510,10 @@ class BossBattleProvider extends ChangeNotifier {
         fullDamage *= 2;
       }
       else if(hasAghanimShard && spell == Spell.ghost_walk) {
-        ghostWalkManaRegen();
+        activeEffects.add(ActiveEffect(remainingSeconds: 15, manaRegen: 10));
       }
-      spellDamage += fullDamage; // Adds the spell damage to the spellDamage variable.
-      await Future.delayed(Duration(seconds: spell.duration), () => spellDamage -= fullDamage); // Wait for the spell's duration and subtract the spell damage from the spellDamage variable.
+      activeEffects.add(ActiveEffect(remainingSeconds: spell.duration, damage: fullDamage));
+      updateView();
     }
   }
   //
@@ -614,7 +632,8 @@ class BossBattleProvider extends ChangeNotifier {
 
     // Calculate the total damage with spell damage, pierce damage, and spell amplification.
     final double rawDamage = spellDamage + pierceDamage;
-    final double totalDamage = rawDamage + (rawDamage * spellAmp);
+    final double totalDamage = rawDamage + (rawDamage * spellAmp) + burstDamage;
+    burstDamage = 0;
 
     // Update the DPS and magical damage.
     dps += totalDamage;
@@ -682,6 +701,7 @@ class BossBattleProvider extends ChangeNotifier {
       _timer?.cancel();
       _timer = null;
       started = false;
+      _clearActiveEffects();
       isRoundEnding = true; //snap animasyonu boyunca yeni round başlatılmasını engeller
       currentBossHp = 0; // eksi değer göstermemesi için
       dps = 0;
@@ -752,12 +772,18 @@ class BossBattleProvider extends ChangeNotifier {
     //Canlanma arası da bir geçiş durumu: started false olduğu için shop/ayar
     //ekranları ve yeni round bu 3 saniyede açılabiliyordu.
     isRoundEnding = true;
+    isWraithKingReviving = true;
     updateView();
-    await Future.delayed(const Duration(seconds: 3)); //TODO: 4 5 sn yap ve healthprogressi yükselt
-    //Bu sırada oyundan çıkıldıysa (_reset bayrağı temizler) timer'ı yeniden
-    //başlatmıyoruz; aksi halde ekran kapandıktan sonra arka planda çalışmaya devam ederdi.
-    if (!isRoundEnding) return;
+    //TODO: 4 5 sn yap ve healthprogressi yükselt
+    for (int second = 0; second < 3; second++) {
+      await Future.delayed(const Duration(seconds: 1));
+      //Bu sırada oyundan çıkıldıysa (_reset bayrağı temizler) timer'ı yeniden
+      //başlatmıyoruz; aksi halde ekran kapandıktan sonra arka planda çalışmaya devam ederdi.
+      if (!isRoundEnding) return;
+      _updateActiveEffects(); //canlanma sırasında etkilerin süresi işlemeye devam eder
+    }
     isRoundEnding = false;
+    isWraithKingReviving = false;
     healthProgress = 30;
     started = true;
     timerFn();
@@ -854,6 +880,7 @@ class BossBattleProvider extends ChangeNotifier {
       _hitWithSpell();
       _calcDPS();
       _manaRegenFn();
+      _updateActiveEffects();
       _isGameFinished();
       //if (!started) timer.cancel();
       updateView();
@@ -894,6 +921,8 @@ class BossBattleProvider extends ChangeNotifier {
     currentBossAlive = false;
     currentBoss = Bosses.values.first;
     isWraithKingReincarnated = false;
+    isWraithKingReviving = false;
+    _clearActiveEffects();
     currentMana = maxMana;
     isSavingEnabled = false;
     _userGold = 1000;
