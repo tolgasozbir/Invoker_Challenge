@@ -157,7 +157,7 @@ enum Items {
     itemProcModifier: ItemProcModifier(
       modifier: AttackModifiers.CriticalStrike, 
       procChance: 12,
-      critRate: 120,
+      critDamagePercent: 120,
     ),
     cost: 2250,
   ),
@@ -230,7 +230,7 @@ enum Items {
     itemProcModifier: ItemProcModifier(
       modifier: AttackModifiers.CriticalStrike, 
       procChance: 20,
-      critRate: 160,
+      critDamagePercent: 160,
     ),
     cost: 5650,
     requiredItems: [Items.Crystalys],
@@ -508,13 +508,13 @@ class ItemActiveProps {
 class ItemProcModifier {
   final AttackModifiers modifier;
   final int procChance;
-  final int? critRate;
+  final int? critDamagePercent;
   final int? procDamage;
 
   const ItemProcModifier({
     required this.modifier, 
     required this.procChance, 
-    this.critRate, 
+    this.critDamagePercent, 
     this.procDamage, 
   });
 }

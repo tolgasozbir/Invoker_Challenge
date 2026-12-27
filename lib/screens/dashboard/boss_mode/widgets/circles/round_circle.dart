@@ -16,7 +16,7 @@ class RoundCircle extends StatelessWidget {
     final radius = context.dynamicHeight(0.16);
 
     return Selector<BossBattleProvider, Tuple2<double, int>>(
-      selector: (_, provider) => Tuple2(provider.roundProgress.toDouble() +1, provider.roundUnit),
+      selector: (_, provider) => Tuple2(provider.roundProgress.toDouble() +1, provider.totalRounds),
       builder: (_, value, _) => DashedCircle(
         dashProgress: value.item1,
         dashUnits: value.item2,

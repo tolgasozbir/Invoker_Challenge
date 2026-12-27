@@ -21,8 +21,96 @@ import '../widgets/app_dialogs.dart';
 import '../widgets/dialog_contents/boss_result_dialog_content.dart';
 
 class BossBattleProvider extends ChangeNotifier {
+  ///-----     Game State     -----///
   Timer? _timer;
   final rng = math.Random();
+
+  bool started = false;
+  bool isSavingEnabled = false;
+
+  bool isHornSoundPlaying = false;
+  bool hornSoundPlayed = false;
+  bool hasHornSoundStopped = false;
+
+  ///Boss öldüğü an true olur, sonuç diyaloğu gösterilene kadar true kalır.
+  ///
+  ///Ölüm ile snap animasyonunun bitişi arasında `started` false, `snapIsDone` ise
+  ///henüz true olduğu için start butonu kısa süreliğine tıklanabilir hale geliyordu.
+  ///Oyuncu o aralıkta yeni round başlatınca sonuç modeli bir sonraki boss'un
+  ///taze değerleriyle (3 sn / çok düşük hasar) kuruluyor ve skor tablosuna
+  ///imkansız kayıtlar düşüyordu. Bu bayrak o aralığı kapatır.
+  bool isRoundEnding = false;
+
+  ///Oyuncu şu an iki round arasında mı?
+  ///
+  ///Shop / oyun bilgisi / renk ayarları ekranlarına girmek ve yeni round
+  ///başlatmak sadece bu true iken serbesttir. `started` tek başına yeterli
+  ///değil: round bitiş animasyonu, horn ve WK canlanma aralıklarında da false
+  ///oluyor ama round aslında bitmiş olmuyor.
+  bool get isBetweenRounds => !started && !isRoundEnding && snapIsDone && !isHornSoundPlaying;
+  ///-----     End Game State     -----///
+
+  ///-----     Round & Time     -----///
+  int totalRounds = Bosses.values.length;
+  int roundProgress = -1;
+  int roundDuration = 180;
+  int elapsedTime = 0;
+  double timeProgress = 0;
+  int get remainingTime => roundDuration - elapsedTime;
+
+  ///This function increments the time variable by one to increase the game time.
+  ///
+  ///this function is called inside the [_timer] object
+  void _increaseTime() {
+    timeProgress++;
+    elapsedTime++;
+  }
+  ///-----     End Round & Time     -----///
+
+  ///-----     Boss     -----///
+  final bossList = Bosses.values;
+  Bosses currentBoss = Bosses.values.first;
+  bool currentBossAlive = false;
+  late double currentBossHp = currentBoss.health;
+
+  bool isWraithKingReincarnated = false;
+  bool isWraithKingReviving = false; //canlanma animasyonu sürerken true
+
+  ///Boss'un kaybettiği canın oranı, can dairesi bunu gösterir.
+  ///
+  ///Örnek: 16000 candan 12000 kaldıysa 0.25
+  double get bossLostHpRate => 1 - (currentBossHp / currentBoss.health);
+
+  ///Boss'un canını azaltır. Can 0'ın altına düşmez.
+  ///
+  ///Örnek: 16000 canlı Warlock'a 500 hasar = 15500 can kalır
+  void _damageBoss(double damage) {
+    currentBossHp = math.max(0, currentBossHp - damage);
+    _damageThisSecond += damage;
+    for (final effect in activeEffects) {
+      effect.accumulatedDamage += damage;
+    }
+  }
+
+  ///Boss shattering effect upon boss's death
+  final snappableKey = GlobalKey<SnappableState>();
+  bool snapIsDone = true;
+
+  ///Toggle yerine doğrudan atama yapıyoruz; animasyon sırasında oyun resetlenirse
+  ///(_reset snapIsDone = true yapıyor) toggle mantığı bayrağı ters çeviriyordu.
+  void _setSnapStatus({required bool isDone}) {
+    snapIsDone = isDone;
+    updateView();
+  }
+
+  Future<void> snapBoss() async {
+    _setSnapStatus(isDone: false);
+    await snappableKey.currentState?.snap();
+    await Future.delayed(const Duration(milliseconds: 3000));
+    _setSnapStatus(isDone: true);
+    snappableKey.currentState?.reset();
+  }
+  ///-----     End Boss     -----///
 
   ///-----     Attack Damage     -----///
   //Oyuncunun boss'a her saniye yaptığı normal vuruşun hasarı.
@@ -67,15 +155,57 @@ class BossBattleProvider extends ChangeNotifier {
   }
   ///-----     End Attack Damage     -----///
 
-  ///-----     Active Effects     -----///
-  ///Şu an açık olan süreli etkiler. Round bitince boşaltılır.
-  ///
-  ///Örnek: Ice Wall (9 sn) ve Veil (16 sn) kullanıldıysa listede 2 etki vardır.
-  final List<ActiveEffect> activeEffects = [];
+  ///-----     Crit & Pierce     -----///
+  // Function to get the highest crit multiplier.
+  double getHighestCritMultiplier() => getHighestModifierValue(AttackModifiers.CriticalStrike);
 
-  ///Orchid veya Bloodthorn bitince bir sonraki vuruşa eklenecek hasar.
-  double burstDamage = 0;
+  // Function to get the highest pierce damage.
+  double getHighestPierceDamage() => getHighestModifierValue(AttackModifiers.Pierce);
 
+  // A common function to get the highest crit multiplier or pierce damage.
+  double getHighestModifierValue(AttackModifiers modifierType) {
+    // Initial value is 100 for crit damage percent (1x normal), 0 for pierce damage.
+    int highestValue = modifierType == AttackModifiers.CriticalStrike ? 100 : 0;
+
+    final items = inventory.map((element) => element.item);
+    //Delici vuruşta aynı item tek zar atar, kritikte her biri ayrı zar atar.
+    //Örnek: iki MKB = %40 şans, iki Daedalus = %36 şans
+    final rollingItems = modifierType == AttackModifiers.Pierce ? items.toSet() : items;
+    for (final item in rollingItems) {
+      final itemProcModifier = item.itemProcModifier;
+
+      // Continue if the item does not have a proc modifier.
+      if (itemProcModifier == null) {
+        continue;
+      }
+
+      // Check if the item has the specified modifier type.
+      if (itemProcModifier.modifier == modifierType) {
+        // Generate a random number between 1 and 100.
+        final randomNumber = rng.nextInt(100) + 1;
+
+        // If the random number is less than or equal to the proc chance, use the modifier value.
+        if (randomNumber <= itemProcModifier.procChance) {
+          final value = modifierType == AttackModifiers.CriticalStrike
+              ? itemProcModifier.critDamagePercent
+              : itemProcModifier.procDamage;
+
+          // Update the highest value if the current value is not null and greater than the highest value.
+          if (value != null && value > highestValue) {
+            highestValue = value;
+          }
+        }
+      }
+    }
+
+    // Return the highest value, crit damage percent is converted to a multiplier (160 -> 1.6).
+    return modifierType == AttackModifiers.CriticalStrike
+        ? highestValue / 100
+        : highestValue.toDouble();
+  }
+  ///-----     End Crit & Pierce     -----///
+
+  ///-----     Spell Damage     -----///
   ///Açık olan etkilerin saniyede verdiği toplam büyü hasarı.
   ///
   ///Örnek: Meteor Hammer (100) + Witch Blade (40) = 140
@@ -87,18 +217,39 @@ class BossBattleProvider extends ChangeNotifier {
     return total;
   }
 
-  ///Her saniye açık etkilerin süresini 1 azaltır, süresi dolanları kaldırır.
+  ///Orchid veya Bloodthorn bitince bir sonraki vuruşa eklenecek hasar.
+  double burstDamage = 0;
+
+  ///Oyuncunun büyü hasarı artışı. Toplanmaz, en yüksek olan geçerlidir.
   ///
-  ///Örnek: Orchid açıkken 5000 hasar verildiyse bitince 500 hasar patlar.
-  void _updateActiveEffects() {
-    for (final effect in activeEffects) {
-      effect.remainingSeconds--;
-      if (effect.remainingSeconds == 0) {
-        burstDamage += effect.accumulatedDamage * effect.burstRate;
-      }
+  ///Örnek: Kaya (0.08) ve Meteor Hammer (0.12) varsa 0.12
+  double get spellAmp {
+    double highest = 0;
+    for (final item in [...inventory, ...consumableItems]) {
+      highest = math.max(highest, item.item.bonuses.spellAmp);
     }
-    activeEffects.removeWhere((effect) => effect.remainingSeconds <= 0);
+    return highest;
   }
+
+  ///Boss'un aldığı büyü hasarının çarpanı.
+  ///Magic resist hasarı azaltır, Veil / Ethereal Blade / Parasma artırır.
+  ///
+  ///Örnek: resist 0 ve açık Veil (0.16) = 1.16
+  ///Örnek: resist 0.25 ve açık Ethereal Blade (0.40) = 0.75 * 1.40 = 1.05
+  double get bossSpellDamageMultiplier {
+    double multiplier = 1 - currentBoss.magicResist;
+    for (final effect in activeEffects) {
+      multiplier *= (1 + effect.extraSpellDamageTaken) * (1 + effect.magicResistReduction);
+    }
+    return multiplier;
+  }
+  ///-----     End Spell Damage     -----///
+
+  ///-----     Active Effects     -----///
+  ///Şu an açık olan süreli etkiler. Round bitince boşaltılır.
+  ///
+  ///Örnek: Ice Wall (9 sn) ve Veil (16 sn) kullanıldıysa listede 2 etki vardır.
+  final List<ActiveEffect> activeEffects = [];
 
   ///Item'ın süreli etkisini açar. Etki zaten açıksa sadece süresi yenilenir.
   ///
@@ -134,46 +285,33 @@ class BossBattleProvider extends ChangeNotifier {
     );
   }
 
+  ///Her saniye açık etkilerin süresini 1 azaltır, süresi dolanları kaldırır.
+  ///
+  ///Örnek: Orchid açıkken 5000 hasar verildiyse bitince 500 hasar patlar.
+  void _updateActiveEffects() {
+    for (final effect in activeEffects) {
+      effect.remainingSeconds--;
+      if (effect.remainingSeconds == 0) {
+        burstDamage += effect.accumulatedDamage * effect.burstRate;
+      }
+    }
+    activeEffects.removeWhere((effect) => effect.remainingSeconds <= 0);
+  }
+
   void _clearActiveEffects() {
     activeEffects.clear();
     burstDamage = 0;
   }
   ///-----     End Active Effects     -----///
 
-  ///-----     Spell Amp     -----///
-  ///Oyuncunun büyü hasarı artışı. Toplanmaz, en yüksek olan geçerlidir.
-  ///
-  ///Örnek: Kaya (0.08) ve Meteor Hammer (0.12) varsa 0.12
-  double get spellAmp {
-    double highest = 0;
-    for (final item in [...inventory, ...consumableItems]) {
-      highest = math.max(highest, item.item.bonuses.spellAmp);
-    }
-    return highest;
-  }
+  ///-----     Hits & DPS     -----///
+  double physicalDamage = 0;
+  double physicalPercentage = 0;
+  double magicalDamage = 0;
+  double magicalPercentage = 0;
 
-  ///Boss'un aldığı büyü hasarının çarpanı.
-  ///Magic resist hasarı azaltır, Veil / Ethereal Blade / Parasma artırır.
-  ///
-  ///Örnek: resist 0 ve açık Veil (0.16) = 1.16
-  ///Örnek: resist 0.25 ve açık Ethereal Blade (0.40) = 0.75 * 1.40 = 1.05
-  double get bossSpellDamageMultiplier {
-    double multiplier = 1 - currentBoss.magicResist;
-    for (final effect in activeEffects) {
-      multiplier *= (1 + effect.extraSpellDamageTaken) * (1 + effect.magicResistReduction);
-    }
-    return multiplier;
-  }
-  ///-----     End Spell Amp     -----///
-
-  //Boss Game Values
-  int elapsedTime = 0;
-  int get getRemainingTime => timeUnits - elapsedTime;
-  bool started = false;
-  bool isHornSoundPlaying = false;
-  bool hornSoundPlayed = false;
-  bool hasHornSoundStopped = false;
   double _damageThisSecond = 0; //bu saniyede verilen toplam hasar
+  List<double> last5SecondsDamage = [];
 
   ///Anlık DPS: son 5 saniyede verilen hasarın ortalaması.
   ///
@@ -188,85 +326,53 @@ class BossBattleProvider extends ChangeNotifier {
   ///Örnek: 60 saniyede 60000 hasar = 1000
   double get averageDps => elapsedTime == 0 ? 0 : (physicalDamage + magicalDamage) / elapsedTime;
 
-  double physicalDamage = 0;
-  double physicalPercentage = 0;
-  double magicalDamage = 0;
-  double magicalPercentage = 0;
-  List<double> last5AttackDamage = [];
-  bool isSavingEnabled = false;
-
-  ///Boss öldüğü an true olur, sonuç diyaloğu gösterilene kadar true kalır.
+  ///Oyuncunun her saniye yaptığı normal vuruş.
   ///
-  ///Ölüm ile snap animasyonunun bitişi arasında `started` false, `snapIsDone` ise
-  ///henüz true olduğu için start butonu kısa süreliğine tıklanabilir hale geliyordu.
-  ///Oyuncu o aralıkta yeni round başlatınca sonuç modeli bir sonraki boss'un
-  ///taze değerleriyle (3 sn / çok düşük hasar) kuruluyor ve skor tablosuna
-  ///imkansız kayıtlar düşüyordu. Bu bayrak o aralığı kapatır.
-  bool isRoundEnding = false;
+  ///Örnek: 80 + 30.8 + 10 rastgele hasar = 120.8, %160 kritikle 193.28
+  void _autoHit(){
+    final double fullDamage = (baseDamage + bonusDamage + rng.nextInt(16)) * getHighestCritMultiplier();
+    physicalDamage += fullDamage;
+    _damageBoss(fullDamage);
+  }
 
-  ///Oyuncu şu an iki round arasında mı?
+  ///Açık büyülerin, MKB'nin ve Orchid/Bloodthorn patlamasının bu saniyede verdiği hasar.
   ///
-  ///Shop / oyun bilgisi / renk ayarları ekranlarına girmek ve yeni round
-  ///başlatmak sadece bu true iken serbesttir. `started` tek başına yeterli
-  ///değil: round bitiş animasyonu, horn ve WK canlanma aralıklarında da false
-  ///oluyor ama round aslında bitmiş olmuyor.
-  bool get isBetweenRounds => !started && !isRoundEnding && snapIsDone && !isHornSoundPlaying;
-  //
+  ///Örnek: 200 büyü hasarı, Kaya (0.08) ve açık Veil (0.16) = 200 * 1.08 * 1.16 = 250.56
+  void _hitWithSpell() {
+    final double pierceDamage = getHighestPierceDamage();
 
-  //Circle Values
-  int roundUnit = Bosses.values.length;
-  int timeUnits = 180;
-  int roundProgress = -1;
-  double timeProgress = 0;
-  //
+    final double rawDamage = spellDamage + pierceDamage + burstDamage;
+    final double totalDamage = rawDamage * (1 + spellAmp) * bossSpellDamageMultiplier;
+    burstDamage = 0;
 
-  //Boss Values
-  final bossList = Bosses.values;
-  Bosses currentBoss = Bosses.values.first;
-  bool currentBossAlive = false;
-  late double currentBossHp = currentBoss.health;
+    magicalDamage += totalDamage;
+    _damageBoss(totalDamage);
+  }
 
-  ///Boss'un kaybettiği canın oranı, can dairesi bunu gösterir.
-  ///
-  ///Örnek: 16000 candan 12000 kaldıysa 0.25
-  double get bossLostHpRate => 1 - (currentBossHp / currentBoss.health);
-
-  ///Boss'un canını azaltır. Can 0'ın altına düşmez.
-  ///
-  ///Örnek: 16000 canlı Warlock'a 500 hasar = 15500 can kalır
-  void _damageBoss(double damage) {
-    currentBossHp = math.max(0, currentBossHp - damage);
-    _damageThisSecond += damage;
-    for (final effect in activeEffects) {
-      effect.accumulatedDamage += damage;
+  ///Bu saniyenin hasarını son 5 saniyeye ekler ve DPS değerlerini günceller.
+  void _updateDps() {
+    last5SecondsDamage.insert(0, _damageThisSecond);
+    _damageThisSecond = 0;
+    if (last5SecondsDamage.length > 5) {
+      last5SecondsDamage.removeLast();
     }
+    final total = last5SecondsDamage.fold<double>(0, (a, b) => a + b);
+    dps = total / last5SecondsDamage.length;
+    //Max DPS için 5 saniyelik veri dolmalı
+    if (last5SecondsDamage.length == 5 && dps > maxDps) maxDps = dps;
+    _calcDamagePercentage();
   }
 
-  bool isWraithKingReincarnated = false;
-  bool isWraithKingReviving = false; //canlanma animasyonu sürerken true
-
-  ///--- Snap Boss ---///
-  ///Boss shattering effect upon boss's death
-  final snappableKey = GlobalKey<SnappableState>();
-  bool snapIsDone = true;
-
-  ///Toggle yerine doğrudan atama yapıyoruz; animasyon sırasında oyun resetlenirse
-  ///(_reset snapIsDone = true yapıyor) toggle mantığı bayrağı ters çeviriyordu.
-  void _setSnapStatus({required bool isDone}) {
-    snapIsDone = isDone;
-    updateView();
+  void _calcDamagePercentage() {
+    final double totalDamage = physicalDamage + magicalDamage;
+    physicalPercentage = (physicalDamage / totalDamage) * 100;
+    magicalPercentage = (magicalDamage / totalDamage) * 100;
   }
+  ///-----     End Hits & DPS     -----///
 
-  Future<void> snapBoss() async {
-    _setSnapStatus(isDone: false);
-    await snappableKey.currentState?.snap();
-    await Future.delayed(const Duration(milliseconds: 3000));
-    _setSnapStatus(isDone: true);
-    snappableKey.currentState?.reset();
-  }
-  //
+  ///-----     Mana     -----///
+  late double currentMana = maxMana;
 
-  ///-----     Mana Bar Values     -----///
   ///Seviyeden ve itemlerden gelen maksimum mana. 10. seviye yeteneği +400 verir.
   ///
   ///Örnek: 10. seviye ve Arcane Boots (+250) = 1590 + 270 + 400 + 250 = 2510
@@ -280,7 +386,10 @@ class BossBattleProvider extends ChangeNotifier {
     return total;
   }
 
-  late double currentMana = maxMana;
+  ///Saniyede yenilenen toplam mana.
+  ///
+  ///Örnek: 10. seviye ve Kaya = 6.6 * 1.24 = 8.18, Ghost Walk açıkken 18.18
+  double get manaRegen => baseManaRegen + (baseManaRegen * manaRegenAmp) + ghostWalkManaRegenBonus;
 
   ///Seviyeden ve itemlerden gelen saniyelik mana yenilenmesi.
   ///
@@ -296,7 +405,7 @@ class BossBattleProvider extends ChangeNotifier {
   ///Itemlerden gelen yüzdelik regen artışı. Toplanmaz, en yüksek olan geçerlidir.
   ///
   ///Örnek: Kaya (0.24) ve Meteor Hammer (0.50) varsa 0.50
-  double get manaRegenMultiplier {
+  double get manaRegenAmp {
     double highest = 0;
     for (final item in [...inventory, ...consumableItems]) {
       highest = math.max(highest, item.item.bonuses.manaRegenAmp);
@@ -318,17 +427,12 @@ class BossBattleProvider extends ChangeNotifier {
     activeEffects.removeWhere((effect) => effect.manaRegen > 0);
   }
 
-  ///Saniyede yenilenen toplam mana.
-  ///
-  ///Örnek: 10. seviye ve Kaya = 6.6 * 1.24 = 8.18, Ghost Walk açıkken 18.18
-  double get manaRegen => baseManaRegen + (baseManaRegen * manaRegenMultiplier) + ghostWalkManaRegenBonus;
-
   ///Increases the player's current mana by the base mana regeneration rate per second.
   ///
   ///If the current mana is greater than the total mana, it sets currentMana to maxMana.
   ///
   ///this function is called inside the [_timer] object
-  void _manaRegenFn() {
+  void _regenerateMana() {
     if (currentMana < maxMana) {
       currentMana += manaRegen;
       if (currentMana > maxMana) {
@@ -343,33 +447,26 @@ class BossBattleProvider extends ChangeNotifier {
   void _spendMana(double val) {
     currentMana -= val;
   }
-  
+
   void _addMana(double val) {
     currentMana += val;
     if (currentMana > maxMana) {
       currentMana = maxMana;
     }
   }
-  ///-----     End Mana Bar Values     -----///
+  ///-----     End Mana     -----///
 
-  ///-----     Inventory - Items     -----///
-  
+  ///-----     Gold     -----///
   int _userGold = 1000;
   int get userGold => _userGold;
   set userGold(int gold) => _userGold = gold;
+
   //kazanılan
   int get gainedGold => ((roundProgress+1) * 512) + 420;
   //erken bitirme bonusu
-  int get bonusGold => (getRemainingTime ~/ 4) * (roundProgress+1);
+  int get bonusGold => (remainingTime ~/ 4) * (roundProgress+1);
   // total
   int get totalEarnedGold => gainedGold + bonusGold;
-
-  bool isAdWatched = false;
-  void addGoldAfterWatchingAd(int goldAmount) {
-    _addGold(goldAmount);
-    isAdWatched = true;
-    notifyListeners();
-  }
 
   void _addGold(int val) {
     _userGold += val;
@@ -381,48 +478,60 @@ class BossBattleProvider extends ChangeNotifier {
     SoundManager.instance.playItemBuySound();
   }
 
+  bool isAdWatched = false;
+
+  void addGoldAfterWatchingAd(int goldAmount) {
+    _addGold(goldAmount);
+    isAdWatched = true;
+    notifyListeners();
+  }
+
+  final int midasGold = 360;
+  bool get _hasMidas => inventory.any((element) => element.item == Items.Hand_of_midas);
+
+  void _addMidasGold() {
+    if (_hasMidas) {
+      _addGold(midasGold);
+      SoundManager.instance.playItemSound(Items.Hand_of_midas.name);
+    }
+  }
+  ///-----     End Gold     -----///
+
+  ///-----     Inventory     -----///
+  final List<Item> _inventory = [];
+  List<Item> get inventory => _inventory;
+
   final List<Item> _consumableItems = [];
   List<Item> get consumableItems => _consumableItems;
+
   ///Her Yeteneğe %6 hasar ekler + SS 2x damage
   bool get hasAghanimScepter => _consumableItems.any((element) => element.item == Items.Aghanims_scepter);
   ///EMP mana çalar
   bool get hasAghanimShard => _consumableItems.any((element) => element.item == Items.Aghanims_shard);
 
-  final List<Item> _inventory = [];
-  List<Item> get inventory => _inventory;
-
-  bool get _isActiveMidas => inventory.any((element) => element.item == Items.Hand_of_midas);
-  final int midasGold = 360;
-  void _handOfMidasFn() {
-    if (_isActiveMidas) {
-      _addGold(midasGold);
-      SoundManager.instance.playItemSound(Items.Hand_of_midas.name);
-    }
-  }
-
   void addItemToInventory(Item item) {
-    item.item.consumable 
-      ? _consumableItems.add(item) 
+    item.item.consumable
+      ? _consumableItems.add(item)
       : _inventory.add(item);
     _spendGold(item.item.cost);
     currentMana = maxMana;
     updateView();
   }
-  
-  void removeItemToInventory(Item item) {
+
+  void removeItemFromInventory(Item item) {
     _inventory.remove(item);
     _addGold((item.item.cost * 0.75).toInt());
     currentMana = maxMana;
     updateView();
   }
 
-  void upgradeItem(Item upgradedItem, int spendedGold, List<Item> removeItems) {
+  void upgradeItem(Item upgradedItem, int cost, List<Item> removeItems) {
     for (final item in removeItems) {
       final invItem = _inventory.firstWhere((element) => element.item == item.item);
       _inventory.remove(invItem);
     }
     _inventory.add(upgradedItem);
-    _spendGold(spendedGold);
+    _spendGold(cost);
     currentMana = maxMana;
     updateView();
   }
@@ -437,15 +546,9 @@ class BossBattleProvider extends ChangeNotifier {
       return element.item == item || isUpgradeOfItem;
     });
   }
+  ///-----     End Inventory     -----///
 
-  void applyCooldownForSimilarItems(List<Items> group) {
-    for (final item in inventory) {
-      if (group.contains(item.item)) {
-        item.startCooldown();
-      }
-    }
-  }
-
+  ///-----     Item Usage     -----///
   void onPressedItem(Item item) {
     if (!started) { // If the started variable is false, play a meep merp sound and return from the function.
       SoundManager.instance.playMeepMerp();
@@ -463,20 +566,20 @@ class BossBattleProvider extends ChangeNotifier {
           SoundManager.instance.playItemSound(Items.Dagon.name);
         } else {
           SoundManager.instance.playItemSound(item.item.name);
-        }  
+        }
       }
 
       if (item.item == Items.Arcane_boots) {
-        applyCooldownForSimilarItems([Items.Arcane_boots]);
+        startSharedCooldown([Items.Arcane_boots]);
         _useArcaneBoots(item);
         return;
       } else if (item.item == Items.Refresher_orb) {
         _useRefresherOrb(item);
         return;
       } else if (item.item == Items.Bloodthorn || item.item == Items.Orchid) {
-        applyCooldownForSimilarItems([Items.Bloodthorn, Items.Orchid]);
+        startSharedCooldown([Items.Bloodthorn, Items.Orchid]);
       } else if (item.item == Items.Witch_blade || item.item == Items.Parasma) {
-        applyCooldownForSimilarItems([Items.Witch_blade, Items.Parasma]);
+        startSharedCooldown([Items.Witch_blade, Items.Parasma]);
       }
 
       _addItemEffect(item.item);
@@ -494,51 +597,34 @@ class BossBattleProvider extends ChangeNotifier {
     _updateAbilityHudView();
   }
 
-  bool triggerView = false; ////trigger update view after using refresher orb
-  void _updateAbilityHudView() {
-    triggerView = !triggerView; 
-    updateView();
+  void startSharedCooldown(List<Items> group) {
+    for (final item in inventory) {
+      if (group.contains(item.item)) {
+        item.startCooldown();
+      }
+    }
   }
+  ///-----     End Item Usage     -----///
 
-  /// Resets the cooldown for all items of the same type.
-  /// Only one item of the specified type can be used.
-  /// Calls the onPressed method for the selected item.
-  /// 
-  /// Example usage:
-  /// 
-  /// ```dart
-  /// _useItem(Items.Dagon);
-  /// _useItem(Items.Ethereal_blade);
-  /// ```
-  // void _useItem(Items item) {
-  //   final items = inventory.where((element) => element.item == item);
-  //   for (final item in items) {
-  //     item.onPressed(currentMana);
-  //   }
-  // }
-
-  ///-----     End Inventory - Items     -----///
-
-
-
+  ///-----     Abilities     -----///
   //F-D Keys Casted Abilities
   //Creates a list of Ability objects to hold the abilities casted with the F and D keys.
-  final List<Ability> _castedAbility = [];
-  List<Ability> get castedAbility => _castedAbility;
-  bool abilitySwitch = true; //trigger update view
+  final List<Ability> _castedAbilities = [];
+  List<Ability> get castedAbilities => _castedAbilities;
+  bool castedAbilitiesToggle = true; //trigger update view
 
-  ///Adds the selected ability to the castedAbility list and removes the old ability if it exists.
+  ///Adds the selected ability to the castedAbilities list and removes the old ability if it exists.
   ///
   ///If two abilities with the same combine property follow each other, the second one is not added.
   ///
   ///[ability] An Ability object representing the used ability.
   void switchAbility(Ability ability) {
-    if (_castedAbility.isNotEmpty && ability.spell.combination == _castedAbility.first.spell.combination) return;
-    _castedAbility.insert(0, ability);
-    while (_castedAbility.length > 2) {
-      _castedAbility.removeLast();
+    if (_castedAbilities.isNotEmpty && ability.spell.combination == _castedAbilities.first.spell.combination) return;
+    _castedAbilities.insert(0, ability);
+    while (_castedAbilities.length > 2) {
+      _castedAbilities.removeLast();
     }
-    abilitySwitch = !abilitySwitch;
+    castedAbilitiesToggle = !castedAbilitiesToggle;
     updateView();
   }
 
@@ -577,7 +663,7 @@ class BossBattleProvider extends ChangeNotifier {
       if (hasAghanimShard && spell == Spell.emp) {
         _addMana(225);
         updateView();
-      } 
+      }
       else if(hasAghanimShard && spell == Spell.ghost_walk) {
         activeEffects.add(ActiveEffect(remainingSeconds: 15, manaRegen: 10));
       }
@@ -585,108 +671,31 @@ class BossBattleProvider extends ChangeNotifier {
       updateView();
     }
   }
-  //
 
-  //-----     Game Functions    -----//
+  bool abilityHudToggle = false; ////trigger update view after using refresher orb
 
-  ///Bu saniyenin hasarını son 5 saniyeye ekler ve DPS değerlerini günceller.
-  void _calcDPS() {
-    last5AttackDamage.insert(0, _damageThisSecond);
-    _damageThisSecond = 0;
-    if (last5AttackDamage.length > 5) {
-      last5AttackDamage.removeLast();
-    }
-    final total = last5AttackDamage.fold<double>(0, (a, b) => a + b);
-    dps = total / last5AttackDamage.length;
-    //Max DPS için 5 saniyelik veri dolmalı
-    if (last5AttackDamage.length == 5 && dps > maxDps) maxDps = dps;
-    _calcDamagePercentage();
+  void _updateAbilityHudView() {
+    abilityHudToggle = !abilityHudToggle;
+    updateView();
   }
+  ///-----     End Abilities     -----///
 
-  void _calcDamagePercentage() {
-    final double totalDamage = physicalDamage + magicalDamage;
-    physicalPercentage = (physicalDamage / totalDamage) * 100;
-    magicalPercentage = (magicalDamage / totalDamage) * 100;
-  }
-
-  // A common function to get the highest critical strike rate or pierce damage.
-  double getHighestModifierValue(AttackModifiers modifierType) {
-    // Initial value is 100 for critical strike rate (1x normal), 0 for pierce damage.
-    int highestValue = modifierType == AttackModifiers.CriticalStrike ? 100 : 0;
-
-    final items = inventory.map((element) => element.item);
-    //Delici vuruşta aynı item tek zar atar, kritikte her biri ayrı zar atar.
-    //Örnek: iki MKB = %40 şans, iki Daedalus = %36 şans
-    final rollingItems = modifierType == AttackModifiers.Pierce ? items.toSet() : items;
-    for (final item in rollingItems) {
-      final itemProcModifier = item.itemProcModifier;
-
-      // Continue if the item does not have a proc modifier.
-      if (itemProcModifier == null) {
-        continue;
-      }
-
-      // Check if the item has the specified modifier type.
-      if (itemProcModifier.modifier == modifierType) {
-        // Generate a random number between 1 and 100.
-        final randomNumber = rng.nextInt(100) + 1;
-
-        // If the random number is less than or equal to the proc chance, use the modifier value.
-        if (randomNumber <= itemProcModifier.procChance) {
-          final value = modifierType == AttackModifiers.CriticalStrike 
-              ? itemProcModifier.critRate 
-              : itemProcModifier.procDamage;
-
-          // Update the highest value if the current value is not null and greater than the highest value.
-          if (value != null && value > highestValue) {
-            highestValue = value;
-          }
-        }
-      }
-    }
-
-    // Return the highest value, adjusted for critical strike rate if applicable.
-    return modifierType == AttackModifiers.CriticalStrike 
-        ? highestValue / 100 
-        : highestValue.toDouble();
-  }
-
-  // Function to get the highest critical strike rate.
-  double getHighestCriticalStrikeRate() => getHighestModifierValue(AttackModifiers.CriticalStrike);
-
-  // Function to get the highest pierce damage.
-  double getHighestPierceDamage() => getHighestModifierValue(AttackModifiers.Pierce);
-
-  ///Oyuncunun her saniye yaptığı normal vuruş.
-  ///
-  ///Örnek: 80 + 30.8 + 10 rastgele hasar = 120.8, %160 kritikle 193.28
-  void _autoHit(){
-    final double fullDamage = (baseDamage + bonusDamage + rng.nextInt(16)) * getHighestCriticalStrikeRate();
-    physicalDamage += fullDamage;
-    _damageBoss(fullDamage);
-  }
-
-
-  ///Açık büyülerin, MKB'nin ve Orchid/Bloodthorn patlamasının bu saniyede verdiği hasar.
-  ///
-  ///Örnek: 200 büyü hasarı, Kaya (0.08) ve açık Veil (0.16) = 200 * 1.08 * 1.16 = 250.56
-  void _hitWithSpell() {
-    final double pierceDamage = getHighestPierceDamage();
-
-    final double rawDamage = spellDamage + pierceDamage + burstDamage;
-    final double totalDamage = rawDamage * (1 + spellAmp) * bossSpellDamageMultiplier;
-    burstDamage = 0;
-
-    magicalDamage += totalDamage;
-    _damageBoss(totalDamage);
-  }
-
-  ///This function increments the time variable by one to increase the game time.
-  ///
-  ///this function is called inside the [_timer] object
-  void _increaseTime() {
-    timeProgress++;
-    elapsedTime++;
+  ///-----     Round Flow     -----///
+  /// Function that starts the game. Creates a timer that repeats every second and initiates the game loop.
+  // When the button that uses this function is clicked, it disappears until the next round.
+  // Calculates the damage that the player deals to the bosses, manages the bosses' health, and the player's mana.
+  // If the timer is already active, the function returns.
+  // Also stops the timer depending on whether the boss is dead or the time is up.
+  // Calls the updateView() function to update the display.
+  void startGame() async {
+    //Buton görünürlüğü Selector'ın son build'inden geliyor; bayrak set edildikten
+    //sonraki ilk frame'e kadar eski değer geçerli olduğu için tıklama sızabilir.
+    //Bu guard o frame boşluğunu kapatır.
+    if (!isBetweenRounds) return;
+    isSavingEnabled = false;
+    await nextRound();
+    if (!hasHornSoundStopped) return;
+    startTimer();
   }
 
   ///This function prepares the game for the next round by setting various variables.
@@ -709,7 +718,7 @@ class BossBattleProvider extends ChangeNotifier {
     SoundManager.instance.playBossEnteringSound(currentBoss);
     timeProgress = 0;
     elapsedTime = 0;
-    last5AttackDamage.clear();
+    last5SecondsDamage.clear();
     maxDps = 0;
     physicalDamage = 0;
     physicalPercentage = 0;
@@ -719,17 +728,32 @@ class BossBattleProvider extends ChangeNotifier {
     updateView();
   }
 
+  void startTimer() {
+    if (_timer != null) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      _increaseTime();
+      _autoHit();
+      _hitWithSpell();
+      _updateDps();
+      _regenerateMana();
+      _updateActiveEffects();
+      _checkRoundEnd();
+      //if (!started) timer.cancel();
+      updateView();
+    });
+  }
+
   ///is boss dead or time's up
   ///
   ///This expression queries whether the game should be terminated by checking,
-  ///if either the boss is dead or the time limit has been reached, 
+  ///if either the boss is dead or the time limit has been reached,
   ///both of which are termination conditions.
   ///
   ///this function is called inside the [_timer] object
-  void _isGameFinished() async {
+  void _checkRoundEnd() async {
     if (currentBossHp <= 0) {
       if (currentBoss == Bosses.wraith_king && !isWraithKingReincarnated) {
-        await wraithKingReincarnation();
+        await reviveWraithKing();
         return;
       }
       log('Boss down');
@@ -746,12 +770,12 @@ class BossBattleProvider extends ChangeNotifier {
       final defeatedBoss = currentBoss;
       final defeatedRound = roundProgress + 1;
       final model = _createScoreModel(boss: defeatedBoss, round: defeatedRound);
-      final int expGain = (defeatedRound * 6) + (getRemainingTime ~/ 8);
+      final int expGain = (defeatedRound * 6) + (remainingTime ~/ 8);
       final int earnedGold = totalEarnedGold;
-      final int bonusGold = UserManager.instance.user.isPremium ? (defeatedRound + 3) * 100 : 0;
+      final int premiumGold = UserManager.instance.user.isPremium ? (defeatedRound + 3) * 100 : 0;
       final bool isLastRound = defeatedRound == Bosses.values.length;
 
-      _addGold(earnedGold + bonusGold);
+      _addGold(earnedGold + premiumGold);
       await Future.delayed(const Duration(milliseconds: 100)); //snap işleminde 100 ms sonrasını baz almak için
       SoundManager.instance.playBossDeathSound(defeatedBoss);
       await snapBoss();
@@ -762,7 +786,7 @@ class BossBattleProvider extends ChangeNotifier {
       isRoundEnding = false;
 
       currentBossAlive = false;
-      _handOfMidasFn();
+      _addMidasGold();
       updateView();
       _showRoundResultDialog(
         model: model,
@@ -777,14 +801,14 @@ class BossBattleProvider extends ChangeNotifier {
       return;
     }
 
-    if (timeProgress >= timeUnits) {
+    if (timeProgress >= roundDuration) {
       log('Time out');
       SoundManager.instance.playBossTauntSound(currentBoss);
       final timedOutRound = roundProgress + 1;
       _showRoundResultDialog(
         model: _createScoreModel(boss: currentBoss, round: timedOutRound),
         boss: currentBoss,
-        expGain: (timedOutRound * 6) + (getRemainingTime ~/ 8),
+        expGain: (timedOutRound * 6) + (remainingTime ~/ 8),
         earnedGold: totalEarnedGold,
         bossHpLeft: currentBossHp,
         timeUp: true,
@@ -796,7 +820,7 @@ class BossBattleProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> wraithKingReincarnation() async {
+  Future<void> reviveWraithKing() async {
     SoundManager.instance.playWraithKingReincarnation();
     isWraithKingReincarnated = true;
     _timer?.cancel();
@@ -819,7 +843,7 @@ class BossBattleProvider extends ChangeNotifier {
     isWraithKingReviving = false;
     currentBossHp = currentBoss.health * 0.375; //canının %37.5'i ile geri döner
     started = true;
-    timerFn();
+    startTimer();
     updateView();
   }
 
@@ -873,7 +897,7 @@ class BossBattleProvider extends ChangeNotifier {
       content: BossResultRoundDialogContent(
         model: model,
         boss: boss,
-        totalEarnedGold: earnedGold + (_isActiveMidas ? midasGold : 0),
+        totalEarnedGold: earnedGold + (_hasMidas ? midasGold : 0),
         earnedExp: UserManager.instance.expCalc(expGain),
         timeUp: timeUp,
         isLast: model.round != Bosses.values.length,
@@ -886,42 +910,30 @@ class BossBattleProvider extends ChangeNotifier {
       ),
     );
   }
+  ///-----     End Round Flow     -----///
 
-  /// Function that starts the game. Creates a timer that repeats every second and initiates the game loop.
-  // When the button that uses this function is clicked, it disappears until the next round.
-  // Calculates the damage that the player deals to the bosses, manages the bosses' health, and the player's mana.
-  // If the timer is already active, the function returns.
-  // Also stops the timer depending on whether the boss is dead or the time is up.
-  // Calls the updateView() function to update the display.
-  void startGame() async {
-    //Buton görünürlüğü Selector'ın son build'inden geliyor; bayrak set edildikten
-    //sonraki ilk frame'e kadar eski değer geçerli olduğu için tıklama sızabilir.
-    //Bu guard o frame boşluğunu kapatır.
-    if (!isBetweenRounds) return;
-    isSavingEnabled = false;
-    await nextRound();
-    if (!hasHornSoundStopped) return;
-    timerFn();
-  }
-
-  void timerFn() {
-    if (_timer != null) return;
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      _increaseTime();
-      _autoHit();
-      _hitWithSpell();
-      _calcDPS();
-      _manaRegenFn();
-      _updateActiveEffects();
-      _isGameFinished();
-      //if (!started) timer.cancel();
-      updateView();
-    });
-  }
-
+  ///-----     Reset & Update     -----///
   ///Update listened variables
   void updateView() {
     notifyListeners();
+  }
+
+  void _resetCooldowns({bool withRefresherOrb = true}) {
+    for (final element in spellCooldowns) {
+      element.resetCooldown();
+    }
+    if (withRefresherOrb) {
+      for (final element in inventory) {
+        element.resetCooldown();
+      }
+      return;
+    }
+    //refresher orb dışındaki bütün eşyaların cooldown'larını sıfırla
+    for (final element in inventory) {
+      final bool isItemRefresherOrb = element.item == Items.Refresher_orb;
+      if (!isItemRefresherOrb) element.resetCooldown();
+      else element.startCooldown(); //envanterdeki bütün Refresher'lar cooldown'a girer
+    }
   }
 
   ///Reset progress values
@@ -939,12 +951,12 @@ class BossBattleProvider extends ChangeNotifier {
     physicalPercentage = 0;
     magicalDamage = 0;
     magicalPercentage = 0;
-    last5AttackDamage.clear();
+    last5SecondsDamage.clear();
     elapsedTime = 0;
     roundProgress = -1;
     timeProgress = 0;
     _resetCooldowns();
-    _castedAbility.clear();
+    _castedAbilities.clear();
     _inventory.clear();
     _consumableItems.clear();
     snapIsDone = true;
@@ -962,33 +974,15 @@ class BossBattleProvider extends ChangeNotifier {
     }
   }
 
-  void _resetCooldowns({bool withRefresherOrb = true}) {
-    for (final element in spellCooldowns) {
-      element.resetCooldown();
-    }
-    if (withRefresherOrb) {
-      for (final element in inventory) {
-        element.resetCooldown();
-      }
-      return;
-    }
-    //refresher orb dışındaki bütün eşyaların cooldown'larını sıfırla
-    for (final element in inventory) {
-      final bool isItemRefresherOrb = element.item == Items.Refresher_orb;
-      if (!isItemRefresherOrb) element.resetCooldown(); 
-      else element.startCooldown(); //envanterdeki bütün Refresher'lar cooldown'a girer
-    }
-  }
-
-  ///Resets the game values and stops the timer object. 
-  ///Otherwise, when re-entering the mode, 
-  ///it would continue to work with the old values, 
-  ///and the timer would keep running in the background. 
+  ///Resets the game values and stops the timer object.
+  ///Otherwise, when re-entering the mode,
+  ///it would continue to work with the old values,
+  ///and the timer would keep running in the background.
   ///
   ///That's why we call this function in the dispose method of the view."
   /// ```dart
   /// late BossProvider provider;
-  /// 
+  ///
   ///@override
   ///void initState() {
   ///  provider = context.read<BossProvider>();
@@ -1007,5 +1001,5 @@ class BossBattleProvider extends ChangeNotifier {
     _timer?.cancel();
     _timer = null;
   }
-
+  ///-----     End Reset & Update     -----///
 }

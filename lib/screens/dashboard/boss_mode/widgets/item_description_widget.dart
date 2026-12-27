@@ -349,7 +349,7 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
   }
 
   void sellFn(BuildContext context) {
-    context.read<BossBattleProvider>().removeItemToInventory(widget.item);
+    context.read<BossBattleProvider>().removeItemFromInventory(widget.item);
     Navigator.pop(context);
   }
 

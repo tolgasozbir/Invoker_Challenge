@@ -22,7 +22,7 @@ void main() {
     provider.currentBoss = boss;
     provider.currentBossHp = boss.health;
     provider.started = true;
-    provider.timerFn();
+    provider.startTimer();
   }
 
   Item giveAndUse(Items item) {
@@ -86,7 +86,7 @@ void main() {
     test('the highest of Kaya and Meteor Hammer is used', () {
       giveItems([Items.Kaya, Items.Meteor_hammer, Items.Kaya]);
       expect(provider.spellAmp, closeTo(0.12, 0.001));
-      expect(provider.manaRegenMultiplier, closeTo(0.50, 0.001));
+      expect(provider.manaRegenAmp, closeTo(0.50, 0.001));
     });
 
     //Share of rolls that proc, measured over many attempts
@@ -107,7 +107,7 @@ void main() {
 
     test('two Daedalus roll separately for a 36% crit chance', () {
       giveItems([Items.Daedalus, Items.Daedalus]);
-      expect(procShare(provider.getHighestCriticalStrikeRate, 1), closeTo(0.36, 0.03));
+      expect(procShare(provider.getHighestCritMultiplier, 1), closeTo(0.36, 0.03));
     });
   });
 
@@ -582,7 +582,7 @@ void main() {
       provider.addItemToInventory(boots);
       expect(provider.userGold, 700);
       expect(provider.currentMana, 2260 + 250);
-      provider.removeItemToInventory(boots);
+      provider.removeItemFromInventory(boots);
       expect(provider.userGold, 700 + 975);
       expect(provider.currentMana, 2260);
     });

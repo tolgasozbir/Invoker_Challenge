@@ -16,7 +16,7 @@ class TimeCircle extends StatelessWidget {
     final radius = context.dynamicHeight(0.13);
 
     return Selector<BossBattleProvider, Tuple2<double, int>>(
-      selector: (_, provider) => Tuple2(provider.timeProgress, provider.timeUnits),
+      selector: (_, provider) => Tuple2(provider.timeProgress, provider.roundDuration),
       builder: (_, value, _) => CircularPercentIndicator(
         percent: (value.item1 / value.item2).clamp(0.0, 1.0),
         radius: radius,
