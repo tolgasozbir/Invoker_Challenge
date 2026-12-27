@@ -23,6 +23,50 @@ class BossBattleProvider extends ChangeNotifier {
   Timer? _timer;
   final rng = math.Random();
 
+  ///-----     Attack Damage     -----///
+  //Oyuncunun boss'a her saniye yaptığı normal vuruşun hasarı.
+  //
+  //Örnek: 10. seviye, envanterde Phase Boots (+18) ve Vladmir (%16) var
+  //  Seviyeden gelen hasar (baseDamage)       = 80
+  //  Itemlerden gelen hasar (bonusDamage)     = 18
+  //  Yüzdelik artış (bonusDamageRate)         = 0.16
+  //  Toplam = (80 + 18) * 1.16 = 113.68
+  //
+  //Vuruş anında bu toplama 0-15 arası rastgele hasar eklenir,
+  //kritik gelirse sonuç kritik oranıyla çarpılır (bkz. [_autoHit]).
+
+  ///Seviyeden gelen hasar. 25. seviye yeteneği hasarı 2 katına çıkarır.
+  ///
+  ///Örnek: 10. seviye = 80, 24. seviye = 136, 25. seviye = 140 * 2 = 280
+  int get baseDamage {
+    final level = UserManager.instance.user.level;
+    final damage = 40 + (level * 4);
+    return level >= 25 ? damage * 2 : damage;
+  }
+
+  ///Itemlerden gelen sabit hasarın toplamı.
+  ///
+  ///Örnek: Phase Boots (18) + Daedalus (56) = 74
+  double get bonusDamage {
+    double total = 0;
+    for (final item in [...inventory, ...consumableItems]) {
+      total += item.item.bonuses.damage;
+    }
+    return total;
+  }
+
+  ///Itemlerden gelen yüzdelik hasar artışı. Sadece fiziksel hasarı etkiler.
+  ///
+  ///Örnek: Vladmir varsa 0.16 (%16), yoksa 0
+  double get bonusDamageRate {
+    double total = 0;
+    for (final item in [...inventory, ...consumableItems]) {
+      total += item.item.bonuses.bonusDamageRate;
+    }
+    return total;
+  }
+  ///-----     End Attack Damage     -----///
+
   //Boss Game Values
   int elapsedTime = 0;
   int get getRemainingTime => timeUnits - elapsedTime;
@@ -30,9 +74,6 @@ class BossBattleProvider extends ChangeNotifier {
   bool isHornSoundPlaying = false;
   bool hornSoundPlayed = false;
   bool hasHornSoundStopped = false;
-  int baseDamage = (40 + (UserManager.instance.user.level * 4)) * (UserManager.instance.user.level >= 25 ? 2 : 1);
-  double bonusDamage = 0;
-  double damageMultiplier = 0;
   double spellDamage = 0; //Ability Damage
   double spellAmp = 0;
   double dps = 0; //Damage Per Seconds
@@ -230,8 +271,6 @@ class BossBattleProvider extends ChangeNotifier {
     maxMana += itemBonus.mana * multiplier;
     baseManaRegen += itemBonus.manaRegen * multiplier;
     manaRegenMultiplier += itemBonus.manaRegenAmp * multiplier;
-    bonusDamage += itemBonus.damage * multiplier;
-    damageMultiplier += itemBonus.damageMultiplier * multiplier;
     spellAmp += itemBonus.spellAmp * multiplier;
   }
 
@@ -449,11 +488,8 @@ class BossBattleProvider extends ChangeNotifier {
   ///Bu fonksiyon, karakter seviyesi arttığında baz hasar değerini ve manasını günceller.
   void _updateManaAndBaseDamage({bool updateUI = true}) {
     //Reset Values
-    bonusDamage = 0;
-    damageMultiplier = 0;
     manaRegenMultiplier = 0;
     spellAmp = 0;
-    baseDamage = (40 + (UserManager.instance.user.level * 4)) * (UserManager.instance.user.level >= 25 ? 2 : 1);
     maxMana = (UserManager.instance.user.level * 27) + 1590 + (UserManager.instance.user.level >= 10 ? 400 : 0);
     baseManaRegen = 3.9 + UserManager.instance.user.level * 0.27;
     //Re-added item buffs
@@ -549,7 +585,7 @@ class BossBattleProvider extends ChangeNotifier {
   /// 
   /// this function is called inside the [_timer] object
   void _autoHit(){
-    final double fullDamage = ((baseDamage+bonusDamage) + (damageMultiplier * (baseDamage+bonusDamage)) + rng.nextInt(16)) * getHighestCriticalStrikeRate();
+    final double fullDamage = ((baseDamage+bonusDamage) + (bonusDamageRate * (baseDamage+bonusDamage)) + rng.nextInt(16)) * getHighestCriticalStrikeRate();
     final double health = currentBoss.health / healthUnit;
     final double totalDamage = fullDamage /health;
     healthProgress += totalDamage;
@@ -580,8 +616,8 @@ class BossBattleProvider extends ChangeNotifier {
     final double pierceDamage = getHighestPierceDamage();
 
     // Calculate the total damage with spell damage, pierce damage, and spell amplification.
-    final double baseDamage = spellDamage + pierceDamage;
-    final double totalDamage = baseDamage + (baseDamage * spellAmp);
+    final double rawDamage = spellDamage + pierceDamage;
+    final double totalDamage = rawDamage + (rawDamage * spellAmp);
 
     // Update the DPS and magical damage.
     dps += totalDamage;

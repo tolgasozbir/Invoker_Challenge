@@ -138,7 +138,7 @@ enum Items {
 
   Vladmirs_offering(
     bonuses: ItemBonuses(
-      damageMultiplier: 0.16,
+      bonusDamageRate: 0.16,
       manaRegen: 1.75,
     ),
     activeProps: ItemActiveProps(),
@@ -454,7 +454,7 @@ class ItemBonuses {
   final double manaRegen;
   final double manaRegenAmp;
   final double damage;
-  final double damageMultiplier;
+  final double bonusDamageRate;
   final double spellAmp;
 
   const ItemBonuses({
@@ -462,7 +462,7 @@ class ItemBonuses {
     this.manaRegen = 0,
     this.manaRegenAmp = 0,
     this.damage = 0,
-    this.damageMultiplier = 0,
+    this.bonusDamageRate = 0,
     this.spellAmp = 0,
   });
 }
