@@ -16,14 +16,14 @@ class AttackDamageWidget extends StatelessWidget {
     return Positioned(
       top: 8,
       right: 8,
-      child: Selector<BossBattleProvider, Tuple3<int,double,double>>(
-        selector: (_, provider) => Tuple3(provider.baseDamage, provider.damageMultiplier, provider.bonusDamage),
+      child: Selector<BossBattleProvider, Tuple2<int, double>>(
+        selector: (_, provider) => Tuple2(provider.baseDamage, provider.bonusDamage),
         builder: (_, value, _) => Row(
           children: [
-            Text((value.item1 + (value.item1 * value.item2)).numberFormat),
-            if (value.item3 > 0)
+            Text(value.item1.numberFormat),
+            if (value.item2 > 0)
               Text(
-                '+${(value.item3 + (value.item3 * value.item2)).numberFormat}', 
+                '+${value.item2.numberFormat}', 
                 style: const TextStyle(color: AppColors.green),
               ),
             const EmptyBox.w4(),

@@ -85,10 +85,11 @@ enum Items {
       manaCost: 50,
       duration: 16,
       activeBonuses: ItemActiveBonuses(
-        spellAmp: 0.16,
+        extraSpellDamageTaken: 0.16,
       ),
     ),
     cost: 1725, 
+    buyOnce: true,
     hasSound: true,
   ),
 
@@ -99,12 +100,14 @@ enum Items {
     ),
     activeProps: ItemActiveProps(),
     cost: 2050,
+    buyOnce: true,
   ),
 
   Hand_of_midas(
     bonuses: ItemBonuses(),
     activeProps: ItemActiveProps(),
     cost: 2200,
+    buyOnce: true,
     hasSound: true,
   ),
 
@@ -132,13 +135,14 @@ enum Items {
       ),
     ),
     cost: 2950,
+    buyOnce: true,
     hasSound: true,
     requiredItems: [Items.Kaya],
   ),
 
   Vladmirs_offering(
     bonuses: ItemBonuses(
-      damageMultiplier: 0.16,
+      bonusDamageRate: 0.16,
       manaRegen: 1.75,
     ),
     activeProps: ItemActiveProps(),
@@ -153,7 +157,7 @@ enum Items {
     itemProcModifier: ItemProcModifier(
       modifier: AttackModifiers.CriticalStrike, 
       procChance: 12,
-      critRate: 120,
+      critDamagePercent: 120,
     ),
     cost: 2250,
   ),
@@ -183,11 +187,12 @@ enum Items {
       manaCost: 200, 
       duration: 8,
       activeBonuses: ItemActiveBonuses(
-        spellAmp: 0.40,
+        magicResistReduction: 0.40,
         magicalDamage: 25, //200 dps
       ),
     ),
     cost: 5375, 
+    buyOnce: true,
     hasSound: true,
     requiredItems: [Items.Aether_lens],
   ),
@@ -225,7 +230,7 @@ enum Items {
     itemProcModifier: ItemProcModifier(
       modifier: AttackModifiers.CriticalStrike, 
       procChance: 20,
-      critRate: 160,
+      critDamagePercent: 160,
     ),
     cost: 5650,
     requiredItems: [Items.Crystalys],
@@ -289,7 +294,7 @@ enum Items {
       duration: 4,
       manaCost: 0,
       activeBonuses: ItemActiveBonuses(
-        spellAmp: 0.20,
+        magicResistReduction: 0.20,
         magicalDamage: 64,
       ),
     ),
@@ -428,6 +433,7 @@ enum Items {
     required this.cost, 
     this.hasSound = false, 
     this.consumable = false,
+    this.buyOnce = false,
     this.isVisibleInShop = true,
     this.itemProcModifier,
     this.requiredItems,
@@ -443,6 +449,9 @@ enum Items {
 
   final bool consumable;
 
+  /// Whether only one can be owned at a time. Example: Kaya
+  final bool buyOnce;
+
   final bool isVisibleInShop;
 
   //final Items? upgradeTo;
@@ -454,7 +463,7 @@ class ItemBonuses {
   final double manaRegen;
   final double manaRegenAmp;
   final double damage;
-  final double damageMultiplier;
+  final double bonusDamageRate;
   final double spellAmp;
 
   const ItemBonuses({
@@ -462,7 +471,7 @@ class ItemBonuses {
     this.manaRegen = 0,
     this.manaRegenAmp = 0,
     this.damage = 0,
-    this.damageMultiplier = 0,
+    this.bonusDamageRate = 0,
     this.spellAmp = 0,
   });
 }
@@ -471,12 +480,18 @@ class ItemActiveBonuses {
   final double mana;
   //final double physicalDamage;
   final double magicalDamage;
-  final double spellAmp;
+
+  /// Extra spell damage the boss takes. Example: Veil of Discord = 0.16 (16%)
+  final double extraSpellDamageTaken;
+
+  /// Lowers the boss's magic resistance. Example: Ethereal Blade = 0.40 (40%)
+  final double magicResistReduction;
 
   const ItemActiveBonuses({
     this.mana = 0,
-    this.spellAmp = 0,
     this.magicalDamage = 0,
+    this.extraSpellDamageTaken = 0,
+    this.magicResistReduction = 0,
     //this.physicalDamage = 0,
   });
 }
@@ -493,13 +508,13 @@ class ItemActiveProps {
 class ItemProcModifier {
   final AttackModifiers modifier;
   final int procChance;
-  final int? critRate;
+  final int? critDamagePercent;
   final int? procDamage;
 
   const ItemProcModifier({
     required this.modifier, 
     required this.procChance, 
-    this.critRate, 
+    this.critDamagePercent, 
     this.procDamage, 
   });
 }

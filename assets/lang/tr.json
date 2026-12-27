@@ -247,7 +247,7 @@
         },
         "Arcane_boots": {
             "bonus": "Mana +250",
-            "active": "175 Mana'yı Geri Yükler"
+            "active": "175 Mana'yı Geri Yükler\n(Birden fazlasının bekleme süresi ortaktır)"
         },
         "Power_treads": {
             "bonus": "Mana +120\nHasar +12",
@@ -258,15 +258,15 @@
             "active": ""
         },
         "Veil_of_discord": {
-            "bonus": "Boss'ların aldığı büyü hasarını artırır.\nSüre: 16 Saniye",
-            "active": "Büyü Hasarı +16%"
+            "bonus": "(Bu eşya bir kez satın alınabilir!)\nBoss'ların aldığı büyü hasarını artırır.\nSüre: 16 Saniye",
+            "active": "Alınan Büyü Hasarı +16%"
         },
         "Kaya": {
-            "bonus": "Mana Yenilenme Artışı +24%\nBüyü Hasarı Artışı +8%",
+            "bonus": "(Bu eşya bir kez satın alınabilir!)\nMana Yenilenme Artışı +24%\nBüyü Hasarı Artışı +8%",
             "active": ""
         },
         "Hand_of_midas": {
-            "bonus": "Her raundun sonunda 360 altın verir.\n(Birden fazla öge çalışmaz!)",
+            "bonus": "Her raundun sonunda 360 altın verir.\n(Bu eşya bir kez satın alınabilir!)",
             "active": ""
         },
         "Aether_lens": {
@@ -274,11 +274,11 @@
             "active": ""
         },
         "Meteor_hammer": {
-            "bonus": "Zamanla patronlara hasar verir.\nMana Yenilenme Artışı +50%\nBüyü Hasarı Artışı +12%",
+            "bonus": "(Bu eşya bir kez satın alınabilir!)\nZamanla patronlara hasar verir.\nMana Yenilenme Artışı +50%\nBüyü Hasarı Artışı +12%",
             "active": "Saniye Başına Hasar: 100\nSüre: 6 Saniye"
         },
         "Vladmirs_offering": {
-            "bonus": "Fiziksel Hasar +16%\nMana Regen +1.75",
+            "bonus": "Temel Hasar +16%\nMana Regen +1.75\n(Birden fazla olursa hasar artışı toplanmaz)",
             "active": ""
         },
         "Crystalys": {
@@ -291,15 +291,15 @@
         },
         "Ethereal_blade": {
             "bonus": "(Bu eşya bir kez satın alınabilir!)\nMana +400\nMana Yenilenmesi +3.0",
-            "active": "Temel Büyü Hasarı 200\nBüyü Yükseltme +40%\nSüre: 8 Saniye"
+            "active": "Temel Büyü Hasarı 200\nBoss Büyü Direnci -40%\nSüre: 8 Saniye"
         },
         "Monkey_king_bar": {
-            "bonus": "MKB'nin delme hasarı verme şansı var.\nTetiklenme Şansı %40\nDelici Hasar 35\nHasarı 48 arttırır",
+            "bonus": "MKB'nin delme hasarı verme şansı var.\nTetiklenme Şansı %40\nDelici Hasar 35\nHasarı 48 arttırır\n(Birden fazla MKB delme şansını artırmaz)",
             "active": ""
         },
         "Refresher_orb": {
             "bonus": "Mana Yenilenmesi +8.0",
-            "active": "Tüm ögelerinizin ve yeteneklerinizin yeniden yüklenmesini sağlar.\n(Birden fazla öge çalışmaz)"
+            "active": "Tüm ögelerinizin ve yeteneklerinizin yeniden yüklenmesini sağlar.\n(Birden fazla öge çalışmaz)\nAçık olan eşya etkileri güçlenmez, süreleri yenilenir."
         },
         "Daedalus": {
             "bonus": "Bonus hasar veren kritik vuruş yapma şansı verir.\nTetiklenme Şansı %20\nKritik Hasar %160\nHasar +56",
@@ -319,7 +319,7 @@
         },
         "Parasma": {
             "bonus": "Boss'ların aldığı büyü hasarını artırır.\nHasar +40\nMana +480\nMana Yenilenmesi +1.6",
-            "active": "Büyü Hasarı Artışı: +20%\nSaniyede Hasar: 64\nSüre: 4 Saniye"
+            "active": "Boss Büyü Direnci -20%\nSaniyede Hasar: 64\nSüre: 4 Saniye"
         },
         "Dagon": {
             "bonus": "Enerji Patlaması\n(Bu eşya bir kez satın alınabilir!)",
