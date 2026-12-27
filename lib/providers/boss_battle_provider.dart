@@ -142,12 +142,50 @@ class BossBattleProvider extends ChangeNotifier {
   //
 
   ///-----     Mana Bar Values     -----///
-  double maxMana = (UserManager.instance.user.level * 27) + 1590 + (UserManager.instance.user.level >= 10 ? 400 : 0);
-  double currentMana = 1590 + UserManager.instance.user.level * 27;
-  double baseManaRegen = 3.9 + UserManager.instance.user.level * 0.27;
-  double manaRegenMultiplier = 0;
-  double get manaRegen => baseManaRegen + (baseManaRegen * manaRegenMultiplier);
-  double get manaBarWidthMultiplier => ((currentMana / maxMana) * 100) / 100;
+  ///Seviyeden ve itemlerden gelen maksimum mana. 10. seviye yeteneği +400 verir.
+  ///
+  ///Örnek: 10. seviye ve Arcane Boots (+250) = 1590 + 270 + 400 + 250 = 2510
+  double get maxMana {
+    final level = UserManager.instance.user.level;
+    double total = 1590 + (level * 27);
+    if (level >= 10) total += 400;
+    for (final item in [...inventory, ...consumableItems]) {
+      total += item.item.bonuses.mana;
+    }
+    return total;
+  }
+
+  late double currentMana = maxMana;
+
+  ///Seviyeden ve itemlerden gelen saniyelik mana yenilenmesi.
+  ///
+  ///Örnek: 10. seviye ve Void Stone (+1.75) = 3.9 + 2.7 + 1.75 = 8.35
+  double get baseManaRegen {
+    double total = 3.9 + (UserManager.instance.user.level * 0.27);
+    for (final item in [...inventory, ...consumableItems]) {
+      total += item.item.bonuses.manaRegen;
+    }
+    return total;
+  }
+
+  ///Itemlerden gelen yüzdelik regen artışı.
+  ///
+  ///Örnek: Kaya varsa 0.24 (%24), yoksa 0
+  double get manaRegenMultiplier {
+    double total = 0;
+    for (final item in [...inventory, ...consumableItems]) {
+      total += item.item.bonuses.manaRegenAmp;
+    }
+    return total;
+  }
+
+  ///Aghanim's Shard varken Ghost Walk'un verdiği regen. Açıkken 10, kapalıyken 0.
+  double ghostWalkManaRegenBonus = 0;
+
+  ///Saniyede yenilenen toplam mana.
+  ///
+  ///Örnek: 10. seviye ve Kaya = 6.6 * 1.24 = 8.18, Ghost Walk açıkken 18.18
+  double get manaRegen => baseManaRegen + (baseManaRegen * manaRegenMultiplier) + ghostWalkManaRegenBonus;
 
   ///Increases the player's current mana by the base mana regeneration rate per second.
   ///
@@ -156,7 +194,7 @@ class BossBattleProvider extends ChangeNotifier {
   ///this function is called inside the [_timer] object
   void _manaRegenFn() {
     if (currentMana < maxMana) {
-      currentMana += baseManaRegen + (baseManaRegen * manaRegenMultiplier);
+      currentMana += manaRegen;
       if (currentMana > maxMana) {
         currentMana = maxMana;
       }
@@ -268,9 +306,6 @@ class BossBattleProvider extends ChangeNotifier {
       return;
     }
 
-    maxMana += itemBonus.mana * multiplier;
-    baseManaRegen += itemBonus.manaRegen * multiplier;
-    manaRegenMultiplier += itemBonus.manaRegenAmp * multiplier;
     spellAmp += itemBonus.spellAmp * multiplier;
   }
 
@@ -435,19 +470,18 @@ class BossBattleProvider extends ChangeNotifier {
   List<Ability> spellCooldowns = Spell.values.map((e) => Ability(spell: e)).toList();
 
   bool isLastClickGhostWalk = false; //ghost walk'da mı değilmi diye kontrol ediyoruz shard varsa ve ghost walkdaysa mana regenleniyor
-  void ghostWalkManaRegen() async {
-    const gwBonusManaRegen = 10;
-    baseManaRegen += gwBonusManaRegen;
+  ///Ghost Walk'un mana regen bonusunu açar.
+  ///
+  ///15 saniye dolunca, başka bir yetenek/item kullanılınca veya round bitince kapanır.
+  void ghostWalkManaRegen() {
+    ghostWalkManaRegenBonus = 10;
 
     var time = 0;
     Timer.periodic(const Duration(seconds: 1), (timer) {
       time++;
-      if (time >= 15 || isLastClickGhostWalk == false) {
+      if (time >= 15 || !isLastClickGhostWalk || !started) {
         timer.cancel();
-        //fix mana bug - önceden mana hesaplanıp gw kullanıldığında oyun bittiyse hesaplanmış üzerinden regeni kaldırıyordu
-        if (started) {
-          baseManaRegen -= gwBonusManaRegen;
-        }
+        ghostWalkManaRegenBonus = 0;
       }
     });
   }
@@ -485,13 +519,10 @@ class BossBattleProvider extends ChangeNotifier {
 
   //-----     Game Functions    -----//
 
-  ///Bu fonksiyon, karakter seviyesi arttığında baz hasar değerini ve manasını günceller.
+  ///Itemlerden gelen spell amp'i yeniden hesaplar ve manayı doldurur.
   void _updateManaAndBaseDamage({bool updateUI = true}) {
     //Reset Values
-    manaRegenMultiplier = 0;
     spellAmp = 0;
-    maxMana = (UserManager.instance.user.level * 27) + 1590 + (UserManager.instance.user.level >= 10 ? 400 : 0);
-    baseManaRegen = 3.9 + UserManager.instance.user.level * 0.27;
     //Re-added item buffs
     for (final item in inventory) {
       _updateStats(item: item, isBuying: true);
