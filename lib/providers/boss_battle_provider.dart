@@ -89,16 +89,49 @@ class BossBattleProvider extends ChangeNotifier {
 
   ///Her saniye açık etkilerin süresini 1 azaltır, süresi dolanları kaldırır.
   ///
-  ///Örnek: Orchid biterken son 5 saniyede 5000 hasar verildiyse 500 hasar patlar.
+  ///Örnek: Orchid açıkken 5000 hasar verildiyse bitince 500 hasar patlar.
   void _updateActiveEffects() {
-    final recentDamage = last5AttackDamage.fold<double>(0, (a, b) => a + b);
     for (final effect in activeEffects) {
       effect.remainingSeconds--;
       if (effect.remainingSeconds == 0) {
-        burstDamage += recentDamage * effect.burstRate;
+        burstDamage += effect.accumulatedDamage * effect.burstRate;
       }
     }
     activeEffects.removeWhere((effect) => effect.remainingSeconds <= 0);
+  }
+
+  ///Item'ın süreli etkisini açar. Etki zaten açıksa sadece süresi yenilenir.
+  ///
+  ///Örnek: Veil'in bitmesine 6 sn varken tekrar kullanılırsa süre yine 16 sn olur.
+  void _addItemEffect(Items item) {
+    final activeProps = item.activeProps;
+    final duration = activeProps.duration?.toInt() ?? 0;
+
+    //Süresi 1 olan etki tek vuruştur (Dagon), her kullanımda ayrı vurur
+    final isInstantHit = duration == 1;
+    if (!isInstantHit) {
+      for (final effect in activeEffects) {
+        if (effect.item == item) {
+          effect.remainingSeconds = duration;
+          return;
+        }
+      }
+    }
+
+    activeEffects.add(
+      ActiveEffect(
+        item: item,
+        remainingSeconds: duration,
+        damage: activeProps.activeBonuses.magicalDamage,
+        extraSpellDamageTaken: activeProps.activeBonuses.extraSpellDamageTaken,
+        magicResistReduction: activeProps.activeBonuses.magicResistReduction,
+        burstRate: switch (item) {
+          Items.Orchid => 0.10,
+          Items.Bloodthorn => 0.15,
+          _ => 0,
+        },
+      ),
+    );
   }
 
   void _clearActiveEffects() {
@@ -204,6 +237,9 @@ class BossBattleProvider extends ChangeNotifier {
   void _damageBoss(double damage) {
     currentBossHp = math.max(0, currentBossHp - damage);
     _damageThisSecond += damage;
+    for (final effect in activeEffects) {
+      effect.accumulatedDamage += damage;
+    }
   }
 
   bool isWraithKingReincarnated = false;
@@ -431,20 +467,7 @@ class BossBattleProvider extends ChangeNotifier {
         applyCooldownForSimilarItems([Items.Witch_blade, Items.Parasma]);
       }
 
-      final activeProps = item.item.activeProps;
-      activeEffects.add(
-        ActiveEffect(
-          remainingSeconds: activeProps.duration?.toInt() ?? 0,
-          damage: activeProps.activeBonuses.magicalDamage,
-          extraSpellDamageTaken: activeProps.activeBonuses.extraSpellDamageTaken,
-          magicResistReduction: activeProps.activeBonuses.magicResistReduction,
-          burstRate: switch (item.item) {
-            Items.Orchid => 0.10,
-            Items.Bloodthorn => 0.15,
-            _ => 0,
-          },
-        ),
-      );
+      _addItemEffect(item.item);
       updateView();
     }
   }
@@ -632,14 +655,14 @@ class BossBattleProvider extends ChangeNotifier {
   }
 
 
-  ///Açık büyülerin ve MKB'nin bu saniyede verdiği hasar.
+  ///Açık büyülerin, MKB'nin ve Orchid/Bloodthorn patlamasının bu saniyede verdiği hasar.
   ///
   ///Örnek: 200 büyü hasarı, Kaya (0.08) ve açık Veil (0.16) = 200 * 1.08 * 1.16 = 250.56
   void _hitWithSpell() {
     final double pierceDamage = getHighestPierceDamage();
 
-    final double rawDamage = spellDamage + pierceDamage;
-    final double totalDamage = rawDamage * (1 + spellAmp) * bossSpellDamageMultiplier + burstDamage;
+    final double rawDamage = spellDamage + pierceDamage + burstDamage;
+    final double totalDamage = rawDamage * (1 + spellAmp) * bossSpellDamageMultiplier;
     burstDamage = 0;
 
     magicalDamage += totalDamage;

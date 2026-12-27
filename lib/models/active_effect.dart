@@ -1,9 +1,12 @@
+import '../enums/items.dart';
+
 ///Boss savaşında belli bir süre açık kalan etki.
 ///
 ///Örnek: Veil of Discord = 16 saniye boyunca boss %16 fazla büyü hasarı alır
 class ActiveEffect {
   ActiveEffect({
     required this.remainingSeconds,
+    this.item,
     this.damage = 0,
     this.extraSpellDamageTaken = 0,
     this.magicResistReduction = 0,
@@ -12,6 +15,9 @@ class ActiveEffect {
   });
 
   int remainingSeconds;
+
+  ///Etkiyi açan item. Yeteneklerde null olur.
+  final Items? item;
 
   ///Saniyede verilen büyü hasarı. Örnek: Meteor Hammer = 100
   final double damage;
@@ -25,7 +31,10 @@ class ActiveEffect {
   ///Saniyede verilen ek mana. Örnek: Aghanim's Shard ile Ghost Walk = 10
   final double manaRegen;
 
-  ///Süre bitince, son 5 saniyede verilen hasarın ne kadarının patlayacağı.
+  ///Etki açıkken boss'a verilen toplam hasar.
+  double accumulatedDamage = 0;
+
+  ///Süre bitince [accumulatedDamage] değerinin ne kadarının patlayacağı.
   ///
   ///Örnek: Orchid = 0.10 (%10), Bloodthorn = 0.15 (%15)
   final double burstRate;

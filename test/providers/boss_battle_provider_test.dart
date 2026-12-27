@@ -281,7 +281,7 @@ void main() {
     });
 
     for (final (item, rate) in [(Items.Orchid, 0.10), (Items.Bloodthorn, 0.15)]) {
-      testWidgets('${item.name} bursts once without spell amp', (tester) async {
+      testWidgets('${item.name} bursts once and is increased by Kaya', (tester) async {
         giveItems([Items.Kaya]);
         startRound();
         giveAndUse(item);
@@ -290,9 +290,9 @@ void main() {
         final dealt = provider.physicalDamage + magicalBefore;
 
         await tester.pump(const Duration(seconds: 1));
-        expect(provider.magicalDamage - magicalBefore, closeTo(dealt * rate, 0.001));
+        expect(provider.magicalDamage - magicalBefore, closeTo(dealt * rate * 1.08, 0.001));
         await tester.pump(const Duration(seconds: 1));
-        expect(provider.magicalDamage - magicalBefore, closeTo(dealt * rate, 0.001));
+        expect(provider.magicalDamage - magicalBefore, closeTo(dealt * rate * 1.08, 0.001));
         provider.disposeGame();
       });
     }
@@ -373,6 +373,90 @@ void main() {
       expect(isOnCooldown(second), true);
       provider.disposeGame();
     });
+  });
+
+  group('using an item again with Refresher Orb', () {
+    //Resets the cooldown like Refresher Orb and uses the item again
+    void useAgain(Item item) {
+      provider.currentMana = provider.maxMana;
+      giveAndUse(Items.Refresher_orb);
+      provider.currentMana = provider.maxMana;
+      provider.onPressedItem(item);
+    }
+
+    for (final item in [
+      Items.Veil_of_discord,
+      Items.Ethereal_blade,
+      Items.Parasma,
+      Items.Witch_blade,
+      Items.Meteor_hammer,
+    ]) {
+      testWidgets('${item.name} refreshes its duration without getting stronger', (tester) async {
+        startRound();
+        final used = giveAndUse(item);
+        final multiplier = provider.bossSpellDamageMultiplier;
+        final damage = provider.spellDamage;
+        await tester.pump(const Duration(seconds: 2));
+
+        useAgain(used);
+        expect(provider.bossSpellDamageMultiplier, multiplier);
+        expect(provider.spellDamage, damage);
+        expect(provider.activeEffects.single.remainingSeconds, item.activeProps.duration);
+        provider.disposeGame();
+      });
+    }
+
+    testWidgets('Dagon hits twice even within the same second', (tester) async {
+      startRound();
+      final dagon = giveAndUse(Items.Dagon1);
+      useAgain(dagon);
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.magicalDamage, 640 * 2);
+      provider.disposeGame();
+    });
+
+    testWidgets('Orchid keeps its damage and bursts once', (tester) async {
+      startRound();
+      final orchid = giveAndUse(Items.Orchid);
+      await tester.pump(const Duration(seconds: 3));
+      useAgain(orchid);
+      await tester.pump(const Duration(seconds: 5));
+      expect(provider.magicalDamage, 0);
+      final dealt = provider.physicalDamage; //8 seconds of damage
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.magicalDamage, closeTo(dealt * 0.10, 0.001));
+      await tester.pump(const Duration(seconds: 6));
+      expect(provider.magicalDamage, closeTo(dealt * 0.10, 0.001));
+      provider.disposeGame();
+    });
+
+    testWidgets('Orchid and Bloodthorn burst separately', (tester) async {
+      startRound();
+      giveAndUse(Items.Orchid);
+      final bloodthorn = Item(item: Items.Bloodthorn);
+      provider.inventory.add(bloodthorn);
+      useAgain(bloodthorn);
+      expect(provider.activeEffects, hasLength(2));
+      await tester.pump(const Duration(seconds: 5));
+      final magicalBefore = provider.magicalDamage;
+      final dealt = provider.physicalDamage + magicalBefore;
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.magicalDamage - magicalBefore, closeTo(dealt * (0.10 + 0.15), 0.001));
+      provider.disposeGame();
+    });
+  });
+
+  testWidgets('Orchid burst is increased by an open Veil', (tester) async {
+    startRound();
+    giveAndUse(Items.Orchid);
+    giveAndUse(Items.Veil_of_discord);
+    await tester.pump(const Duration(seconds: 5));
+    final dealt = provider.physicalDamage;
+    await tester.pump(const Duration(seconds: 1));
+    expect(provider.magicalDamage, closeTo(dealt * 0.10 * 1.16, 0.001));
+    provider.disposeGame();
   });
 
   group('boss health', () {
