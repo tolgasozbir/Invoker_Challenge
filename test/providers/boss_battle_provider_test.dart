@@ -112,4 +112,60 @@ void main() {
       expect(provider.manaRegen, normalRegen);
     });
   });
+
+  group('spell amp', () {
+    test('comes from items in the inventory', () {
+      expect(provider.spellAmp, 0);
+      giveItems([Items.Kaya]);
+      expect(provider.spellAmp, closeTo(0.08, 0.001));
+    });
+
+    testWidgets('Veil adds to Kaya for 16 seconds', (tester) async {
+      final veil = Item(item: Items.Veil_of_discord);
+      giveItems([Items.Kaya]);
+      provider.inventory.add(veil);
+      provider.started = true;
+
+      provider.onPressedItem(veil);
+      expect(provider.spellAmp, closeTo(0.24, 0.001));
+      await tester.pump(const Duration(seconds: 15));
+      expect(provider.spellAmp, closeTo(0.24, 0.001));
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.spellAmp, closeTo(0.08, 0.001));
+    });
+
+    testWidgets('Kaya bought between rounds survives an old Veil ending', (tester) async {
+      final veil = Item(item: Items.Veil_of_discord);
+      provider.inventory.add(veil);
+      provider.started = true;
+      provider.onPressedItem(veil);
+
+      provider.started = false; //boss died
+      provider.addItemToInventory(Item(item: Items.Kaya));
+      await tester.pump(const Duration(seconds: 16));
+      expect(provider.spellAmp, closeTo(0.08, 0.001));
+    });
+  });
+
+  group('shop', () {
+    test('buying and selling updates gold and refills mana', () {
+      final boots = Item(item: Items.Arcane_boots);
+      provider.userGold = 2000;
+      provider.addItemToInventory(boots);
+      expect(provider.userGold, 700);
+      expect(provider.currentMana, 2260 + 250);
+      provider.removeItemToInventory(boots);
+      expect(provider.userGold, 700 + 975);
+      expect(provider.currentMana, 2260);
+    });
+
+    test('upgrading replaces the old item and spends the given gold', () {
+      giveItems([Items.Kaya, Items.Phase_boots]);
+      provider.userGold = 1000;
+      provider.upgradeItem(Item(item: Items.Meteor_hammer), 900, [Item(item: Items.Kaya)]);
+      expect(provider.inventory.map((e) => e.item), [Items.Phase_boots, Items.Meteor_hammer]);
+      expect(provider.spellAmp, closeTo(0.12, 0.001));
+      expect(provider.userGold, 100);
+    });
+  });
 }

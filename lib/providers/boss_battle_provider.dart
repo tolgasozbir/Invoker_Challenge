@@ -67,6 +67,24 @@ class BossBattleProvider extends ChangeNotifier {
   }
   ///-----     End Attack Damage     -----///
 
+  ///-----     Spell Amp     -----///
+  ///Açık olan süreli itemlerin verdiği büyü hasarı artışı.
+  ///
+  ///Örnek: Veil of Discord açıkken 0.16, kapalıyken 0
+  double activeSpellAmp = 0;
+
+  ///Toplam büyü hasarı artışı: envanterdeki itemler + açık olan süreli itemler.
+  ///
+  ///Örnek: Kaya (0.08) + açık Veil (0.16) = 0.24, yani büyüler %24 fazla vurur
+  double get spellAmp {
+    double total = activeSpellAmp;
+    for (final item in [...inventory, ...consumableItems]) {
+      total += item.item.bonuses.spellAmp;
+    }
+    return total;
+  }
+  ///-----     End Spell Amp     -----///
+
   //Boss Game Values
   int elapsedTime = 0;
   int get getRemainingTime => timeUnits - elapsedTime;
@@ -75,7 +93,6 @@ class BossBattleProvider extends ChangeNotifier {
   bool hornSoundPlayed = false;
   bool hasHornSoundStopped = false;
   double spellDamage = 0; //Ability Damage
-  double spellAmp = 0;
   double dps = 0; //Damage Per Seconds
   double averageDps = 0;
   double maxDps = 0;
@@ -255,7 +272,7 @@ class BossBattleProvider extends ChangeNotifier {
   final List<Item> _inventory = [];
   List<Item> get inventory => _inventory;
 
-  bool _isActiveMidas = false;
+  bool get _isActiveMidas => inventory.any((element) => element.item == Items.Hand_of_midas);
   final int midasGold = 360;
   void _handOfMidasFn() {
     if (_isActiveMidas) {
@@ -268,7 +285,6 @@ class BossBattleProvider extends ChangeNotifier {
     item.item.consumable 
       ? _consumableItems.add(item) 
       : _inventory.add(item);
-    _updateStats(item: item, isBuying: true); //buy item
     _spendGold(item.item.cost);
     currentMana = maxMana;
     updateView();
@@ -276,37 +292,20 @@ class BossBattleProvider extends ChangeNotifier {
   
   void removeItemToInventory(Item item) {
     _inventory.remove(item);
-    _updateStats(item: item, isBuying: false); //sell item
     _addGold((item.item.cost * 0.75).toInt());
     currentMana = maxMana;
     updateView();
   }
 
-  void upgradeItem(Item upgradedItem, int spendedGold, List<Item> removeItems) async {
+  void upgradeItem(Item upgradedItem, int spendedGold, List<Item> removeItems) {
     for (final item in removeItems) {
       final invItem = _inventory.firstWhere((element) => element.item == item.item);
       _inventory.remove(invItem);
-      _updateStats(item: item, isBuying: false);
-      await Future.delayed(Duration.zero);
     }
     _inventory.add(upgradedItem);
-    _updateStats(item: upgradedItem, isBuying: true);
-    currentMana = maxMana;
     _spendGold(spendedGold);
+    currentMana = maxMana;
     updateView();
-  }
-
-  void _updateStats({required Item item, required bool isBuying}) {
-    final itemBonus = item.item.bonuses;
-    final int multiplier = isBuying ? 1 : -1;
-
-    if (item.item == Items.Hand_of_midas) {
-      final itemHasInventory = _inventory.any((element) => element.item == Items.Hand_of_midas);
-      _isActiveMidas = itemHasInventory;
-      return;
-    }
-
-    spellAmp += itemBonus.spellAmp * multiplier;
   }
 
   void applyCooldownForSimilarItems(List<Items> group) {
@@ -420,24 +419,8 @@ class BossBattleProvider extends ChangeNotifier {
     final multiplier = apply ? 1 : -1;
 
     spellDamage += multiplier * activeBonuses.magicalDamage;
-    spellAmp    += multiplier * activeBonuses.spellAmp;
-
-    ///Boss öldükten sonra spellAmp _updateManaAndBaseDamage() fonksiyonunda sıfırlanıyor.
-    ///Bu sebeble e.blade veil gibi itemlerin durationları bittikten sonra çıkarma işlemi yapıldığından eksiye düşüyor
-    ///Bunun önüne geçmek için aşşağıdaki kodu yazdık
-    if (spellAmp < cSpellAmp) {
-      spellAmp = cSpellAmp;
-    }
+    activeSpellAmp += multiplier * activeBonuses.spellAmp;
     updateView();
-  }
-
-  //TODO: Buna bi çözüm bulalım _updateManaAndBaseDamage() içerisini değişkenleri getter yapsak ?
-  double cSpellAmp = 0;
-  void calculateSpellAmp() {
-    cSpellAmp = 0;
-    for (final item in inventory) {
-      cSpellAmp += item.item.bonuses.spellAmp;
-    }
   }
 
   ///-----     End Inventory - Items     -----///
@@ -518,23 +501,6 @@ class BossBattleProvider extends ChangeNotifier {
   //
 
   //-----     Game Functions    -----//
-
-  ///Itemlerden gelen spell amp'i yeniden hesaplar ve manayı doldurur.
-  void _updateManaAndBaseDamage({bool updateUI = true}) {
-    //Reset Values
-    spellAmp = 0;
-    //Re-added item buffs
-    for (final item in inventory) {
-      _updateStats(item: item, isBuying: true);
-    }
-    for (final consumableItem in consumableItems) {
-      _updateStats(item: consumableItem, isBuying: true);
-    }
-    currentMana = maxMana;
-    if (updateUI) {
-      updateView();
-    }
-  }
 
   void _calcDPS() {
     final lastHit = dps;
@@ -680,7 +646,6 @@ class BossBattleProvider extends ChangeNotifier {
       isHornSoundPlaying = false;
     }
     if (hasHornSoundStopped == false) return;
-    calculateSpellAmp();
     started = true;
     currentBossAlive = true;
     roundProgress++;
@@ -841,7 +806,7 @@ class BossBattleProvider extends ChangeNotifier {
     }
 
     UserManager.instance.addExp(expGain);
-    _updateManaAndBaseDamage();
+    currentMana = maxMana;
     _resetCooldowns();
     _updateAbilityHudView();
 
@@ -929,8 +894,7 @@ class BossBattleProvider extends ChangeNotifier {
     currentBossAlive = false;
     currentBoss = Bosses.values.first;
     isWraithKingReincarnated = false;
-    _updateManaAndBaseDamage(updateUI: false);
-    _isActiveMidas = false;
+    currentMana = maxMana;
     isSavingEnabled = false;
     _userGold = 1000;
     if (clearAbilityHud) {
