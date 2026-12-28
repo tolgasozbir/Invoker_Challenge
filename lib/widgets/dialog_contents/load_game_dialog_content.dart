@@ -6,7 +6,6 @@ import '../../enums/Bosses.dart';
 import '../../enums/items.dart';
 import '../../extensions/string_extension.dart';
 import '../../extensions/widget_extension.dart';
-import '../../models/Item.dart';
 import '../../providers/boss_battle_provider.dart';
 import '../../utils/game_save_handler.dart';
 import '../app_outlined_button.dart';
@@ -65,17 +64,7 @@ class LoadGameDialogContent extends StatelessWidget {
     return AppOutlinedButton(
       title: LocaleKeys.commonGeneral_loadGame.locale, 
       onPressed: () {
-        final provider = context.read<BossBattleProvider>();
-        provider.roundProgress = savedGame.roundProgress;
-        provider.userGold = savedGame.userGold;
-        for (final e in savedGame.inventoryItems) {
-          final item = Items.values.byName(e);
-          provider.addItemToInventory(Item(item: item));
-        }
-        for (final e in savedGame.consumableItems ?? []) {
-          final item = Items.values.byName(e);
-          provider.addItemToInventory(Item(item: item));
-        }
+        context.read<BossBattleProvider>().loadSavedGame(savedGame);
         GameSaveHandler.instance.deleteSavedGame();
         Navigator.pop(context);
       },

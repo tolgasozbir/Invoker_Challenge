@@ -4,6 +4,7 @@ import 'package:dota2_invoker_game/enums/spells.dart';
 import 'package:dota2_invoker_game/models/Item.dart';
 import 'package:dota2_invoker_game/providers/boss_battle_provider.dart';
 import 'package:dota2_invoker_game/services/user_manager.dart';
+import 'package:dota2_invoker_game/utils/game_save_handler.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -55,12 +56,12 @@ void main() {
 
     test('sums flat damage of inventory and consumed items', () {
       giveItems([Items.Phase_boots, Items.Daedalus, Items.Aghanims_scepter]);
-      expect(provider.bonusDamage, 18 + 56 + 10);
+      expect(provider.bonusDamage, 18 + 60 + 10);
     });
 
-    test('Vladmir adds 16% and goes away when removed', () {
+    test('Vladmir adds 18% and goes away when removed', () {
       giveItems([Items.Vladmirs_offering]);
-      expect(provider.bonusDamageRate, 0.16);
+      expect(provider.bonusDamageRate, 0.18);
       provider.inventory.clear();
       expect(provider.bonusDamageRate, 0);
     });
@@ -69,18 +70,25 @@ void main() {
   group('duplicate items', () {
     test('Vladmir increases base damage only', () {
       giveItems([Items.Phase_boots, Items.Vladmirs_offering]);
-      expect(provider.bonusDamage, closeTo(18 + 80 * 0.16, 0.001));
+      expect(provider.bonusDamage, closeTo(18 + 80 * 0.18, 0.001));
 
       setLevel(30);
       provider.inventory.clear();
       giveItems([Items.Daedalus, Items.Divine_rapier, Items.Vladmirs_offering]);
-      expect(provider.baseDamage + provider.bonusDamage, closeTo(555.2, 0.001));
+      expect(provider.baseDamage + provider.bonusDamage, closeTo(320 * 1.18 + 60 + 160, 0.001));
     });
 
     test('a second Vladmir only adds mana regen', () {
       giveItems([Items.Vladmirs_offering, Items.Vladmirs_offering]);
-      expect(provider.bonusDamageRate, 0.16);
+      expect(provider.bonusDamageRate, 0.18);
       expect(provider.baseManaRegen, closeTo(6.6 + 1.75 * 2, 0.001));
+    });
+
+    test("the highest of Vladmir and Ristul's Devotion is used", () {
+      giveItems([Items.Ristuls_devotion, Items.Vladmirs_offering, Items.Ristuls_devotion]);
+      expect(provider.bonusDamageRate, 0.24);
+      expect(provider.bonusDamage, closeTo(80 * 0.24 + 10 * 2, 0.001));
+      expect(provider.baseManaRegen, closeTo(6.6 + 2.0 * 2 + 1.75, 0.001));
     });
 
     test('the highest of Kaya and Meteor Hammer is used', () {
@@ -99,15 +107,28 @@ void main() {
       return procs / rolls;
     }
 
-    test('two Monkey King Bars keep a 40% pierce chance but add damage', () {
+    test('two Monkey King Bars keep an 80% pierce chance but add damage', () {
       giveItems([Items.Monkey_king_bar, Items.Monkey_king_bar]);
-      expect(provider.bonusDamage, 96);
-      expect(procShare(provider.getHighestPierceDamage, 0), closeTo(0.40, 0.03));
+      expect(provider.bonusDamage, 80);
+      expect(procShare(provider.getHighestPierceDamage, 0), closeTo(0.80, 0.03));
     });
 
-    test('two Daedalus roll separately for a 36% crit chance', () {
+    test('average Crystalys and Daedalus crits match their values', () {
+      for (final (item, average) in [(Items.Crystalys, 1.08), (Items.Daedalus, 1.20)]) {
+        provider.inventory.clear();
+        giveItems([item]);
+        const rolls = 20000;
+        double total = 0;
+        for (int i = 0; i < rolls; i++) {
+          total += provider.getHighestCritMultiplier();
+        }
+        expect(total / rolls, closeTo(average, 0.015), reason: item.name);
+      }
+    });
+
+    test('two Daedalus roll separately for a 44% crit chance', () {
       giveItems([Items.Daedalus, Items.Daedalus]);
-      expect(procShare(provider.getHighestCritMultiplier, 1), closeTo(0.36, 0.03));
+      expect(procShare(provider.getHighestCritMultiplier, 1), closeTo(0.4375, 0.03));
     });
   });
 
@@ -221,10 +242,10 @@ void main() {
       giveItems([Items.Meteor_hammer]);
       startRound();
       giveAndUse(Items.Veil_of_discord);
-      giveAndUse(Items.Ethereal_blade); //25 damage per second
+      giveAndUse(Items.Ethereal_blade); //40 damage per second
       giveAndUse(Items.Parasma); //64 damage per second
       await tester.pump(const Duration(seconds: 1));
-      expect(provider.magicalDamage, closeTo((25 + 64) * 1.12 * 1.16 * 1.40 * 1.20, 0.001));
+      expect(provider.magicalDamage, closeTo((40 + 64) * 1.12 * 1.16 * 1.40 * 1.20, 0.001));
       provider.disposeGame();
     });
   });
@@ -280,7 +301,7 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
-    for (final (item, rate) in [(Items.Orchid, 0.10), (Items.Bloodthorn, 0.15)]) {
+    for (final (item, rate) in [(Items.Orchid, 0.20), (Items.Bloodthorn, 0.25)]) {
       testWidgets('${item.name} bursts once and is increased by Kaya', (tester) async {
         giveItems([Items.Kaya]);
         startRound();
@@ -363,13 +384,28 @@ void main() {
       provider.disposeGame();
     });
 
+    test('every item is ready right after it is bought or reset', () {
+      for (final item in Items.values.where((e) => e.activeProps.cooldown != null)) {
+        final newItem = Item(item: item);
+        expect(isOnCooldown(newItem), false, reason: item.name);
+        newItem
+          ..startCooldown()
+          ..resetCooldown();
+        expect(
+          DateTime.now().difference(newItem.lastPressedAt),
+          greaterThan(Duration(seconds: item.activeProps.cooldown!.toInt() + 1)),
+          reason: item.name,
+        );
+      }
+    });
+
     testWidgets('puts a second one on cooldown even with low mana', (tester) async {
       final second = Item(item: Items.Refresher_orb);
       provider.inventory.add(second);
       startRound();
       provider.currentMana = 500;
       giveAndUse(Items.Refresher_orb);
-      expect(provider.currentMana, 150);
+      expect(provider.currentMana, 175);
       expect(isOnCooldown(second), true);
       provider.disposeGame();
     });
@@ -389,7 +425,6 @@ void main() {
       Items.Ethereal_blade,
       Items.Parasma,
       Items.Witch_blade,
-      Items.Meteor_hammer,
     ]) {
       testWidgets('${item.name} refreshes its duration without getting stronger', (tester) async {
         startRound();
@@ -425,9 +460,9 @@ void main() {
       final dealt = provider.physicalDamage; //8 seconds of damage
 
       await tester.pump(const Duration(seconds: 1));
-      expect(provider.magicalDamage, closeTo(dealt * 0.10, 0.001));
+      expect(provider.magicalDamage, closeTo(dealt * 0.20, 0.001));
       await tester.pump(const Duration(seconds: 6));
-      expect(provider.magicalDamage, closeTo(dealt * 0.10, 0.001));
+      expect(provider.magicalDamage, closeTo(dealt * 0.20, 0.001));
       provider.disposeGame();
     });
 
@@ -443,7 +478,90 @@ void main() {
       final dealt = provider.physicalDamage + magicalBefore;
 
       await tester.pump(const Duration(seconds: 1));
-      expect(provider.magicalDamage - magicalBefore, closeTo(dealt * (0.10 + 0.15), 0.001));
+      expect(provider.magicalDamage - magicalBefore, closeTo(dealt * (0.20 + 0.25), 0.001));
+      provider.disposeGame();
+    });
+  });
+
+  group('falling meteor', () {
+    const fall = Duration(seconds: 2);
+
+    for (final (item, boss, impact, burn) in [
+      (Items.Meteor_hammer, Bosses.pudge, 150, 75),
+      (Items.Starforge, Bosses.warlock, 150 + 160, 100),
+      (Items.Starforge, Bosses.wraith_king, 150 + 1200, 100),
+    ]) {
+      testWidgets('${item.name} hits ${boss.name} for $impact, then $burn for 6 seconds', (tester) async {
+        startRound(boss: boss);
+        giveAndUse(item);
+        await tester.pump(const Duration(milliseconds: 1999));
+        expect(provider.magicalDamage, 0);
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(provider.magicalDamage, closeTo((impact + burn) * 1.12, 0.001));
+        await tester.pump(const Duration(seconds: 10));
+        expect(provider.magicalDamage, closeTo((impact + burn * 6) * 1.12, 0.001));
+        expect(provider.activeEffects, isEmpty);
+        provider.disposeGame();
+      });
+    }
+
+    testWidgets('spends mana at once and lets the player cast while it falls', (tester) async {
+      startRound();
+      final mana = provider.currentMana = 1000;
+      final starforge = giveAndUse(Items.Starforge);
+      expect(provider.currentMana, mana - 175);
+      provider.onPressedItem(starforge); //on cooldown
+      expect(provider.currentMana, mana - 175);
+      provider.onPressedAbility(Spell.alacrity);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(provider.activeEffects, hasLength(1));
+      await tester.pump(const Duration(seconds: 15));
+      provider.disposeGame();
+    });
+
+    testWidgets('is lost when the boss dies before it lands', (tester) async {
+      startRound();
+      giveAndUse(Items.Starforge);
+      killBossOnNextTick();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(fall);
+      expect(provider.activeEffects, isEmpty);
+      provider.disposeGame();
+      await tester.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('still lands while Wraith King revives', (tester) async {
+      startRound(boss: Bosses.wraith_king);
+      giveAndUse(Items.Starforge);
+      killBossOnNextTick();
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.isWraithKingReviving, true);
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.spellDamage, greaterThan(0));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.started, true);
+      provider.disposeGame();
+    });
+
+    testWidgets('hits twice with Refresher Orb but the burn only refreshes', (tester) async {
+      startRound(boss: Bosses.axe);
+      final starforge = giveAndUse(Items.Starforge);
+      provider.currentMana = provider.maxMana;
+      giveAndUse(Items.Refresher_orb);
+      provider.onPressedItem(starforge);
+      await tester.pump(const Duration(seconds: 12));
+      expect(provider.magicalDamage, closeTo((1150 * 2 + 100 * 6) * 1.12, 0.001));
+      provider.disposeGame();
+    });
+
+    testWidgets('impact and burn are increased by Veil', (tester) async {
+      startRound(boss: Bosses.axe);
+      giveAndUse(Items.Starforge);
+      giveAndUse(Items.Veil_of_discord);
+      await tester.pump(const Duration(seconds: 12));
+      expect(provider.magicalDamage, closeTo((1150 + 100 * 6) * 1.12 * 1.16, 0.001));
       provider.disposeGame();
     });
   });
@@ -455,7 +573,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     final dealt = provider.physicalDamage;
     await tester.pump(const Duration(seconds: 1));
-    expect(provider.magicalDamage, closeTo(dealt * 0.10 * 1.16, 0.001));
+    expect(provider.magicalDamage, closeTo(dealt * 0.20 * 1.16, 0.001));
     provider.disposeGame();
   });
 
@@ -557,6 +675,35 @@ void main() {
       expect(provider.isBuyOnceItemOwned(Items.Kaya), true);
     });
 
+    test('Starforge blocks both Meteor Hammer and Kaya', () {
+      giveItems([Items.Meteor_hammer]);
+      expect(provider.isBuyOnceItemOwned(Items.Starforge), false);
+      provider.inventory.clear();
+      giveItems([Items.Starforge]);
+      for (final item in [Items.Starforge, Items.Meteor_hammer, Items.Kaya]) {
+        expect(provider.isBuyOnceItemOwned(item), true, reason: item.name);
+      }
+      expect(provider.isBuyOnceItemOwned(Items.Veil_of_discord), false);
+    });
+
+    group('owned components', () {
+      for (final (item, owned, used) in [
+        (Items.Starforge, [Items.Meteor_hammer], [Items.Meteor_hammer]),
+        (Items.Starforge, [Items.Kaya], [Items.Kaya]),
+        (Items.Starforge, [Items.Phase_boots], <Items>[]),
+        (Items.Ethereal_blade, [Items.Void_stone], [Items.Void_stone]),
+        //Aether Lens already contains a Void Stone, the other one is kept
+        (Items.Ethereal_blade, [Items.Void_stone, Items.Aether_lens], [Items.Aether_lens]),
+        (Items.Daedalus, [Items.Crystalys, Items.Crystalys], [Items.Crystalys]),
+        (Items.Kaya, [Items.Kaya], <Items>[]),
+      ]) {
+        test('${item.name} uses ${used.map((e) => e.name)} of ${owned.map((e) => e.name)}', () {
+          giveItems(owned);
+          expect(provider.getOwnedComponents(item), used);
+        });
+      }
+    });
+
     test('other items can be bought more than once', () {
       giveItems([Items.Vladmirs_offering, Items.Daedalus]);
       expect(provider.isBuyOnceItemOwned(Items.Vladmirs_offering), false);
@@ -590,10 +737,55 @@ void main() {
     test('upgrading replaces the old item and spends the given gold', () {
       giveItems([Items.Kaya, Items.Phase_boots]);
       provider.userGold = 1000;
-      provider.upgradeItem(Item(item: Items.Meteor_hammer), 900, [Item(item: Items.Kaya)]);
+      provider.upgradeItem(Item(item: Items.Meteor_hammer), 750, [Item(item: Items.Kaya)]);
       expect(provider.inventory.map((e) => e.item), [Items.Phase_boots, Items.Meteor_hammer]);
       expect(provider.spellAmp, closeTo(0.12, 0.001));
-      expect(provider.userGold, 100);
+      expect(provider.userGold, 250);
+    });
+
+    test('an upgrade never costs less than the item it is built from', () {
+      for (final item in Items.values) {
+        for (final required in item.requiredItems ?? <Items>[]) {
+          expect(item.cost, greaterThan(required.cost), reason: item.name);
+        }
+      }
+    });
+
+    test('the shop price of Dagon matches its last level', () {
+      expect(Items.Dagon.cost, Items.Dagon5.cost);
+      expect(Items.Dagon.activeProps.cooldown, Items.Dagon5.activeProps.cooldown);
+      expect(Items.Dagon.activeProps.manaCost, Items.Dagon5.activeProps.manaCost);
+    });
+  });
+
+  group('loading a saved game', () {
+    //The saved gold includes the price paid for the items
+    test('gives the items back and keeps the leftover gold', () {
+      provider.loadSavedGame(
+        SaveProps(4, Items.Kaya.cost + Items.Aghanims_shard.cost + 300, ['Kaya'], ['Aghanims_shard']),
+      );
+      expect(provider.roundProgress, 4);
+      expect(provider.inventory.map((e) => e.item), [Items.Kaya]);
+      expect(provider.consumableItems.map((e) => e.item), [Items.Aghanims_shard]);
+      expect(provider.userGold, 300);
+      expect(provider.currentMana, provider.maxMana);
+    });
+
+    test('never leaves negative gold when an item got more expensive', () {
+      provider.loadSavedGame(SaveProps(4, 4575 + 100, ['Monkey_king_bar'], null));
+      expect(provider.inventory.map((e) => e.item), [Items.Monkey_king_bar]);
+      expect(provider.userGold, 0);
+    });
+
+    test('gives back the difference when an item got cheaper', () {
+      provider.loadSavedGame(SaveProps(4, 5800, [], ['Aghanims_scepter']));
+      expect(provider.hasAghanimScepter, true);
+      expect(provider.userGold, 5800 - 4200);
+    });
+
+    test('still opens saves with the hidden Eye of Skadi', () {
+      provider.loadSavedGame(SaveProps(4, 5200, ['Eye_of_skadi'], null));
+      expect(provider.inventory.single.item, Items.Eye_of_skadi);
     });
   });
 }

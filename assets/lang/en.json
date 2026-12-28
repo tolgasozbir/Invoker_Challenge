@@ -238,11 +238,15 @@
         "bonus": "Bonus: ",
         "active": "Active: ",
         "Null_talisman": {
-            "bonus": "Mana +60\nMana Regen +0.8",
+            "bonus": "Mana +60\nMana Regen +1.0",
             "active": ""
         },
         "Void_stone": {
             "bonus": "Mana Regen +1.75",
+            "active": ""
+        },
+        "Falcon_blade": {
+            "bonus": "Damage +14\nMana Regen +1.8",
             "active": ""
         },
         "Arcane_boots": {
@@ -275,26 +279,30 @@
         },
         "Meteor_hammer": {
             "bonus": "(This item can be purchased only once!)\nDeals damage to bosses over time.\nMana Regen Amp +50%\nSpell Damage Amp +12%",
-            "active": "Damage per Second: 100\nDuration: 6 Seconds"
+            "active": "Landing Time: 2 Seconds\nImpact Damage: 150\nDamage per Second: 75\nDuration: 6 Seconds"
         },
         "Vladmirs_offering": {
-            "bonus": "Base Damage +16%\nMana Regen +1.75\n(The damage bonus doesn't stack)",
+            "bonus": "Base Damage +18%\nMana Regen +1.75\n(The damage bonus doesn't stack)",
             "active": ""
         },
         "Crystalys": {
-            "bonus": "Gives a chance to deal a bonus damage critical strike.\nProc Chance 12%\nCritical Damage 120%\nDamage +24",
+            "bonus": "Gives a chance to deal a bonus damage critical strike.\nProc Chance 20%\nCritical Damage 140%\nDamage +24",
             "active": ""
         },
         "Orchid": {
             "bonus": "Damage +20\nMana +200\nMana Regen +2.0",
-            "active": "10% of damage dealt over the item's duration converts to spell damage at the end.\nDuration: 5 Seconds"
+            "active": "20% of damage dealt over the item's duration converts to spell damage at the end.\nDuration: 5 Seconds"
+        },
+        "Ristuls_devotion": {
+            "bonus": "Base Damage +24%\nDamage +10\nMana Regen +2.0\n(The base damage bonus doesn't stack)",
+            "active": ""
         },
         "Ethereal_blade": {
             "bonus": "(This item can be purchased only once!)\nMana +400\nMana Regen +3.0",
-            "active": "Base Magical Damage 200\nBoss Magic Resistance -40%\nDuration: 8 Seconds"
+            "active": "Base Magical Damage 320\nBoss Magic Resistance -40%\nDuration: 8 Seconds"
         },
         "Monkey_king_bar": {
-            "bonus": "MKB has a chance to deal piercing damage.\nProc Chance 40%\nPierce Damage 35\nIncreases damage by 48\n(Multiple MKBs don't increase the proc chance)",
+            "bonus": "MKB has a chance to deal piercing damage.\nProc Chance 80%\nPierce Damage 70\nIncreases damage by 40\n(Multiple MKBs don't increase the proc chance)",
             "active": ""
         },
         "Refresher_orb": {
@@ -302,8 +310,12 @@
             "active": "Resets the cooldowns of all your items and abilities.\n(Multiple items won't stack)\nActive item effects don't stack, their duration is refreshed."
         },
         "Daedalus": {
-            "bonus": "Gives a chance to deal a bonus damage critical strike.\nProc Chance 20%\nCritical Damage 160%\nDamage +56",
+            "bonus": "Gives a chance to deal a bonus damage critical strike.\nProc Chance 25%\nCritical Damage 180%\nDamage +60",
             "active": ""
+        },
+        "Starforge": {
+            "bonus": "(This item can be purchased only once!)\nDeals damage to bosses over time.\nMana +400\nMana Regen Amp +50%\nSpell Damage Amp +12%",
+            "active": "Landing Time: 2 Seconds\nImpact Damage: 150 + 1% of Boss Max Health\nDamage per Second: 100\nDuration: 6 Seconds"
         },
         "Eye_of_skadi": {
             "bonus": "Increases mana by +1600",
@@ -311,7 +323,7 @@
         },
         "Bloodthorn": {
             "bonus": "Damage +40\nMana +400\nMana Regen +4.0",
-            "active": "15% of damage dealt over the item's duration converts to spell damage at the end.\nMagical Damage per Hit: 40\nDuration: 5 Seconds"
+            "active": "25% of damage dealt over the item's duration converts to spell damage at the end.\nMagical Damage per Hit: 40\nDuration: 5 Seconds"
         },
         "Witch_blade": {
             "bonus": "Damage +24\nMana +160\nMana Regen +1.2",
@@ -346,7 +358,7 @@
             "active": "+3200 Magic Damage"
         },
         "Divine_rapier": {
-            "bonus": "Increases damage by 128",
+            "bonus": "Increases damage by 160",
             "active": ""
         },
         "Aghanims_scepter": {

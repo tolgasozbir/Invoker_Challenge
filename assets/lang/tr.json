@@ -238,11 +238,15 @@
         "bonus": "Bonus: ",
         "active": "Aktif: ",
         "Null_talisman": {
-            "bonus": "Mana +60\nMana Yenilenmesi +0.8",
+            "bonus": "Mana +60\nMana Yenilenmesi +1.0",
             "active": ""
         },
         "Void_stone": {
             "bonus": "Mana Yenilenmesi +1.75",
+            "active": ""
+        },
+        "Falcon_blade": {
+            "bonus": "Hasar +14\nMana Yenilenmesi +1.8",
             "active": ""
         },
         "Arcane_boots": {
@@ -275,26 +279,30 @@
         },
         "Meteor_hammer": {
             "bonus": "(Bu eşya bir kez satın alınabilir!)\nZamanla patronlara hasar verir.\nMana Yenilenme Artışı +50%\nBüyü Hasarı Artışı +12%",
-            "active": "Saniye Başına Hasar: 100\nSüre: 6 Saniye"
+            "active": "Düşme Süresi: 2 Saniye\nDarbe Hasarı: 150\nSaniye Başına Hasar: 75\nSüre: 6 Saniye"
         },
         "Vladmirs_offering": {
-            "bonus": "Temel Hasar +16%\nMana Regen +1.75\n(Birden fazla olursa hasar artışı toplanmaz)",
+            "bonus": "Temel Hasar +18%\nMana Yenilenmesi +1.75\n(Birden fazla olursa hasar artışı toplanmaz)",
             "active": ""
         },
         "Crystalys": {
-            "bonus": "Bonus hasar veren kritik vuruş yapma şansı verir.\nTetiklenme Şansı %12\nKritik Hasar %120\nHasar +24",
+            "bonus": "Bonus hasar veren kritik vuruş yapma şansı verir.\nTetiklenme Şansı %20\nKritik Hasar %140\nHasar +24",
             "active": ""
         },
         "Orchid": {
             "bonus": "Hasar +20\nMana +200\nMana Yenilenmesi +2.0",
-            "active": "Eşyanın süresince verilen hasarın %10'u, süre sonunda büyü hasarına dönüşür.\nSüre: 5 Saniye"
+            "active": "Eşyanın süresince verilen hasarın %20'si, süre sonunda büyü hasarına dönüşür.\nSüre: 5 Saniye"
+        },
+        "Ristuls_devotion": {
+            "bonus": "Temel Hasar +24%\nHasar +10\nMana Yenilenmesi +2.0\n(Birden fazla olursa temel hasar artışı toplanmaz)",
+            "active": ""
         },
         "Ethereal_blade": {
             "bonus": "(Bu eşya bir kez satın alınabilir!)\nMana +400\nMana Yenilenmesi +3.0",
-            "active": "Temel Büyü Hasarı 200\nBoss Büyü Direnci -40%\nSüre: 8 Saniye"
+            "active": "Temel Büyü Hasarı 320\nBoss Büyü Direnci -40%\nSüre: 8 Saniye"
         },
         "Monkey_king_bar": {
-            "bonus": "MKB'nin delme hasarı verme şansı var.\nTetiklenme Şansı %40\nDelici Hasar 35\nHasarı 48 arttırır\n(Birden fazla MKB delme şansını artırmaz)",
+            "bonus": "MKB'nin delme hasarı verme şansı var.\nTetiklenme Şansı %80\nDelici Hasar 70\nHasarı 40 arttırır\n(Birden fazla MKB delme şansını artırmaz)",
             "active": ""
         },
         "Refresher_orb": {
@@ -302,8 +310,12 @@
             "active": "Tüm ögelerinizin ve yeteneklerinizin yeniden yüklenmesini sağlar.\n(Birden fazla öge çalışmaz)\nAçık olan eşya etkileri güçlenmez, süreleri yenilenir."
         },
         "Daedalus": {
-            "bonus": "Bonus hasar veren kritik vuruş yapma şansı verir.\nTetiklenme Şansı %20\nKritik Hasar %160\nHasar +56",
+            "bonus": "Bonus hasar veren kritik vuruş yapma şansı verir.\nTetiklenme Şansı %25\nKritik Hasar %180\nHasar +60",
             "active": ""
+        },
+        "Starforge": {
+            "bonus": "(Bu eşya bir kez satın alınabilir!)\nZamanla patronlara hasar verir.\nMana +400\nMana Yenilenme Artışı +50%\nBüyü Hasarı Artışı +12%",
+            "active": "Düşme Süresi: 2 Saniye\nDarbe Hasarı: 150 + Boss Canının %1'i\nSaniye Başına Hasar: 100\nSüre: 6 Saniye"
         },
         "Eye_of_skadi": {
             "bonus": "+1600 mana artırır",
@@ -311,7 +323,7 @@
         },
         "Bloodthorn": {
             "bonus": "Hasar +40\nMana +400\nMana Yenilenmesi +4.0",
-            "active": "Eşyanın süresince verilen hasarın %15'i, süre sonunda büyü hasarına dönüşür.\nVuruş Başına Büyü Hasarı: 40\nSüre: 5 Saniye"
+            "active": "Eşyanın süresince verilen hasarın %25'i, süre sonunda büyü hasarına dönüşür.\nVuruş Başına Büyü Hasarı: 40\nSüre: 5 Saniye"
         },
         "Witch_blade": {
             "bonus": "Hasar +24\nMana +160\nMana Yenilenmesi +1.2",
@@ -346,7 +358,7 @@
             "active": "+3200 Büyüsel Hasar"
         },
         "Divine_rapier": {
-            "bonus": "Hasarı 128 artırır",
+            "bonus": "Hasarı 160 artırır",
             "active": ""
         },
         "Aghanims_scepter": {

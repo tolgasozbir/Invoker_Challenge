@@ -28,7 +28,7 @@ enum Items {
     itemType: ItemType.Basic,
     bonuses: ItemBonuses(
       mana: 60,
-      manaRegen: 0.8,
+      manaRegen: 1.0,
     ),
     activeProps: ItemActiveProps(),
     cost: 500,
@@ -40,7 +40,7 @@ enum Items {
       manaRegen: 1.75,
     ),
     activeProps: ItemActiveProps(),
-    cost: 825,
+    cost: 700,
   ),
 
   Arcane_boots(
@@ -75,20 +75,30 @@ enum Items {
       damage: 18,
     ),
     activeProps: ItemActiveProps(),
-    cost: 1500,
+    cost: 1450,
+  ),
+
+  Falcon_blade(
+    itemType: ItemType.Basic,
+    bonuses: ItemBonuses(
+      damage: 14,
+      manaRegen: 1.8,
+    ),
+    activeProps: ItemActiveProps(),
+    cost: 1600,
   ),
 
   Veil_of_discord(
     bonuses: ItemBonuses(),
     activeProps: ItemActiveProps(
-      cooldown: 30,
-      manaCost: 50,
+      cooldown: 24,
+      manaCost: 25,
       duration: 16,
       activeBonuses: ItemActiveBonuses(
         extraSpellDamageTaken: 0.16,
       ),
     ),
-    cost: 1725, 
+    cost: 1700, 
     buyOnce: true,
     hasSound: true,
   ),
@@ -99,7 +109,7 @@ enum Items {
       manaRegenAmp: 0.24,
     ),
     activeProps: ItemActiveProps(),
-    cost: 2050,
+    cost: 2000,
     buyOnce: true,
   ),
 
@@ -117,7 +127,7 @@ enum Items {
       manaRegen: 2.5,
     ), 
     activeProps: ItemActiveProps(),
-    cost: 2275,
+    cost: 2100,
     requiredItems: [Items.Void_stone],
   ),
 
@@ -128,13 +138,15 @@ enum Items {
     ),
     activeProps: ItemActiveProps(
       cooldown: 24, 
-      manaCost: 100, 
+      manaCost: 75, 
       duration: 6,
+      effectDelay: Duration(seconds: 2),
       activeBonuses: ItemActiveBonuses(
-        magicalDamage: 100,
+        impactDamage: 150,
+        magicalDamage: 75,
       ),
     ),
-    cost: 2950,
+    cost: 2750,
     buyOnce: true,
     hasSound: true,
     requiredItems: [Items.Kaya],
@@ -142,7 +154,7 @@ enum Items {
 
   Vladmirs_offering(
     bonuses: ItemBonuses(
-      bonusDamageRate: 0.16,
+      bonusDamageRate: 0.18,
       manaRegen: 1.75,
     ),
     activeProps: ItemActiveProps(),
@@ -156,8 +168,8 @@ enum Items {
     activeProps: ItemActiveProps(),
     itemProcModifier: ItemProcModifier(
       modifier: AttackModifiers.CriticalStrike, 
-      procChance: 12,
-      critDamagePercent: 120,
+      procChance: 20,
+      critDamagePercent: 140,
     ),
     cost: 2250,
   ),
@@ -169,12 +181,26 @@ enum Items {
       manaRegen: 2.0,
     ),
     activeProps: ItemActiveProps(
-      cooldown: 24,
+      cooldown: 20,
       duration: 5,
       manaCost: 125,
+      activeBonuses: ItemActiveBonuses(
+        burstRate: 0.20,
+      ),
     ),
     cost: 3275,
     hasSound: true,
+  ),
+
+  Ristuls_devotion(
+    bonuses: ItemBonuses(
+      damage: 10,
+      bonusDamageRate: 0.24,
+      manaRegen: 2.0,
+    ),
+    activeProps: ItemActiveProps(),
+    cost: 3800,
+    requiredItems: [Items.Vladmirs_offering],
   ),
 
   Ethereal_blade(
@@ -183,15 +209,15 @@ enum Items {
       manaRegen: 3.0,
     ),
     activeProps: ItemActiveProps(
-      cooldown: 36, 
-      manaCost: 200, 
+      cooldown: 30, 
+      manaCost: 150, 
       duration: 8,
       activeBonuses: ItemActiveBonuses(
         magicResistReduction: 0.40,
-        magicalDamage: 25, //200 dps
+        magicalDamage: 40,
       ),
     ),
-    cost: 5375, 
+    cost: 5200, 
     buyOnce: true,
     hasSound: true,
     requiredItems: [Items.Aether_lens],
@@ -199,15 +225,15 @@ enum Items {
 
   Monkey_king_bar(
     bonuses: ItemBonuses(
-      damage: 48,
+      damage: 40,
     ),
     activeProps: ItemActiveProps(),
     itemProcModifier: ItemProcModifier(
       modifier: AttackModifiers.Pierce, 
-      procChance: 40,
-      procDamage: 35,
+      procChance: 80,
+      procDamage: 70,
     ),
-    cost: 4575,
+    cost: 5000,
   ),
 
   Refresher_orb(
@@ -216,7 +242,7 @@ enum Items {
     ),
     activeProps: ItemActiveProps(
       cooldown: 180, 
-      manaCost: 350,
+      manaCost: 325,
     ),
     cost: 5000, 
     hasSound: true,
@@ -224,18 +250,41 @@ enum Items {
 
   Daedalus(
     bonuses: ItemBonuses(
-      damage: 56,
+      damage: 60,
     ),
     activeProps: ItemActiveProps(),
     itemProcModifier: ItemProcModifier(
       modifier: AttackModifiers.CriticalStrike, 
-      procChance: 20,
-      critDamagePercent: 160,
+      procChance: 25,
+      critDamagePercent: 180,
     ),
     cost: 5650,
     requiredItems: [Items.Crystalys],
   ),
   
+  Starforge(
+    bonuses: ItemBonuses(
+      mana: 400,
+      spellAmp: 0.12,
+      manaRegenAmp: 0.50,
+    ),
+    activeProps: ItemActiveProps(
+      cooldown: 24,
+      manaCost: 175,
+      duration: 6,
+      effectDelay: Duration(seconds: 2),
+      activeBonuses: ItemActiveBonuses(
+        impactDamage: 150,
+        impactMaxHealthRate: 0.01,
+        magicalDamage: 100,
+      ),
+    ),
+    cost: 6000,
+    buyOnce: true,
+    hasSound: true,
+    requiredItems: [Items.Meteor_hammer],
+  ),
+
   Eye_of_skadi(
     bonuses: ItemBonuses(
       mana: 1600,
@@ -253,14 +302,15 @@ enum Items {
       manaRegen: 4.0,
     ),
     activeProps: ItemActiveProps(
-      cooldown: 32,
+      cooldown: 20,
       duration: 5,
       manaCost: 125,
       activeBonuses: ItemActiveBonuses(
         magicalDamage: 40,
+        burstRate: 0.25,
       ),
     ),
-    cost: 6800,
+    cost: 6625,
     hasSound: true,
     requiredItems: [Items.Orchid],
   ),
@@ -313,7 +363,7 @@ enum Items {
         magicalDamage: 640,
       ),
     ),
-    cost: 1600,
+    cost: 1480,
     hasSound: true,
     isVisibleInShop: false,
   ),  
@@ -328,7 +378,7 @@ enum Items {
         magicalDamage: 1280,
       ),
     ),
-    cost: 3200,
+    cost: 2960,
     requiredItems: [Items.Dagon1],
     hasSound: true,
     isVisibleInShop: false,
@@ -345,7 +395,7 @@ enum Items {
       ),
     ),
     requiredItems: [Items.Dagon2],
-    cost: 4800,
+    cost: 4440,
     hasSound: true,
     isVisibleInShop: false,
   ),  
@@ -361,7 +411,7 @@ enum Items {
       ),
     ),
     requiredItems: [Items.Dagon3],
-    cost: 6400,
+    cost: 5920,
     hasSound: true,
     isVisibleInShop: false,
   ),  
@@ -377,7 +427,7 @@ enum Items {
       ),
     ),
     requiredItems: [Items.Dagon4],
-    cost: 8000,
+    cost: 7400,
     hasSound: true,
     isVisibleInShop: false,
   ),
@@ -392,13 +442,13 @@ enum Items {
         magicalDamage: 3200,
       ),
     ),
-    cost: 7950,
+    cost: 7400,
     hasSound: true,
   ),
   
   Divine_rapier(
     bonuses: ItemBonuses(
-      damage: 128,
+      damage: 160,
     ),
     activeProps: ItemActiveProps(),
     cost: 9900,
@@ -410,7 +460,7 @@ enum Items {
       damage: 10,
     ),
     activeProps: ItemActiveProps(),
-    cost: 5800,
+    cost: 4200,
     consumable: true,
   ),
   
@@ -487,11 +537,23 @@ class ItemActiveBonuses {
   /// Lowers the boss's magic resistance. Example: Ethereal Blade = 0.40 (40%)
   final double magicResistReduction;
 
+  /// Share of the damage dealt while active that bursts at the end. Example: Orchid = 0.20 (20%)
+  final double burstRate;
+
+  /// Damage dealt once when the effect lands. Example: Meteor Hammer = 150
+  final double impactDamage;
+
+  /// Share of the boss's max health added to [impactDamage]. Example: Starforge = 0.01 (1%)
+  final double impactMaxHealthRate;
+
   const ItemActiveBonuses({
     this.mana = 0,
     this.magicalDamage = 0,
     this.extraSpellDamageTaken = 0,
     this.magicResistReduction = 0,
+    this.burstRate = 0,
+    this.impactDamage = 0,
+    this.impactMaxHealthRate = 0,
     //this.physicalDamage = 0,
   });
 }
@@ -500,9 +562,12 @@ class ItemActiveProps {
   final double? cooldown;
   final double? manaCost;
   final double? duration;
+
+  /// Time between using the item and its effect. Example: Meteor Hammer = 2 seconds
+  final Duration effectDelay;
   final ItemActiveBonuses activeBonuses;
 
-  const ItemActiveProps({this.cooldown, this.manaCost, this.duration, this.activeBonuses = const ItemActiveBonuses()});
+  const ItemActiveProps({this.cooldown, this.manaCost, this.duration, this.effectDelay = Duration.zero, this.activeBonuses = const ItemActiveBonuses()});
 }
 
 class ItemProcModifier {
@@ -538,6 +603,7 @@ class _ItemTranslations {
   static final Map<Items, String> _itemBonuses = {
     Items.Null_talisman: LocaleKeys.Item_Null_talisman_bonus,
     Items.Void_stone: LocaleKeys.Item_Void_stone_bonus,
+    Items.Falcon_blade: LocaleKeys.Item_Falcon_blade_bonus,
     Items.Arcane_boots: LocaleKeys.Item_Arcane_boots_bonus,
     Items.Power_treads: LocaleKeys.Item_Power_treads_bonus,
     Items.Phase_boots: LocaleKeys.Item_Phase_boots_bonus,
@@ -549,10 +615,12 @@ class _ItemTranslations {
     Items.Vladmirs_offering: LocaleKeys.Item_Vladmirs_offering_bonus,
     Items.Crystalys: LocaleKeys.Item_Crystalys_bonus,
     Items.Orchid: LocaleKeys.Item_Orchid_bonus,
+    Items.Ristuls_devotion: LocaleKeys.Item_Ristuls_devotion_bonus,
     Items.Ethereal_blade: LocaleKeys.Item_Ethereal_blade_bonus,
     Items.Monkey_king_bar: LocaleKeys.Item_Monkey_king_bar_bonus,
     Items.Refresher_orb: LocaleKeys.Item_Refresher_orb_bonus,
     Items.Daedalus: LocaleKeys.Item_Daedalus_bonus,
+    Items.Starforge: LocaleKeys.Item_Starforge_bonus,
     Items.Eye_of_skadi: LocaleKeys.Item_Eye_of_skadi_bonus,
     Items.Bloodthorn: LocaleKeys.Item_Bloodthorn_bonus,
     Items.Witch_blade: LocaleKeys.Item_Witch_blade_bonus,
@@ -571,6 +639,7 @@ class _ItemTranslations {
   static final Map<Items, String> _itemActives = {
     Items.Null_talisman: LocaleKeys.Item_Null_talisman_active,
     Items.Void_stone: LocaleKeys.Item_Void_stone_active,
+    Items.Falcon_blade: LocaleKeys.Item_Falcon_blade_active,
     Items.Arcane_boots: LocaleKeys.Item_Arcane_boots_active,
     Items.Power_treads: LocaleKeys.Item_Power_treads_active,
     Items.Phase_boots: LocaleKeys.Item_Phase_boots_active,
@@ -582,10 +651,12 @@ class _ItemTranslations {
     Items.Vladmirs_offering: LocaleKeys.Item_Vladmirs_offering_active,
     Items.Crystalys: LocaleKeys.Item_Crystalys_active,
     Items.Orchid: LocaleKeys.Item_Orchid_active,
+    Items.Ristuls_devotion: LocaleKeys.Item_Ristuls_devotion_active,
     Items.Ethereal_blade: LocaleKeys.Item_Ethereal_blade_active,
     Items.Monkey_king_bar: LocaleKeys.Item_Monkey_king_bar_active,
     Items.Refresher_orb: LocaleKeys.Item_Refresher_orb_active,
     Items.Daedalus: LocaleKeys.Item_Daedalus_active,
+    Items.Starforge: LocaleKeys.Item_Starforge_active,
     Items.Eye_of_skadi: LocaleKeys.Item_Eye_of_skadi_active,
     Items.Bloodthorn: LocaleKeys.Item_Bloodthorn_active,
     Items.Witch_blade: LocaleKeys.Item_Witch_blade_active,

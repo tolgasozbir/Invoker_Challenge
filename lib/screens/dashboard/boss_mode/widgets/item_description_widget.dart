@@ -44,6 +44,14 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
       'to' : Items.Meteor_hammer,
     },
     {
+      'from' : Items.Meteor_hammer,
+      'to' : Items.Starforge,
+    },
+    {
+      'from' : Items.Vladmirs_offering,
+      'to' : Items.Ristuls_devotion,
+    },
+    {
       'from' : Items.Crystalys,
       'to' : Items.Daedalus,
     },
@@ -89,14 +97,10 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
   int totalItemDiscount = 0;
 
   void checkRequiredItemsHasInInventory() {
-    final provider = context.read<BossBattleProvider>();
-    final requiredItems = widget.item.item.requiredItems ?? [];
-    
-    for (final requiredItem in requiredItems) {
-      if (isItemInInventory(provider, requiredItem)) {
-        existingItems.add(Item(item: requiredItem));
-        totalItemDiscount += requiredItem.cost;
-      }
+    final components = context.read<BossBattleProvider>().getOwnedComponents(widget.item.item);
+    for (final component in components) {
+      existingItems.add(Item(item: component));
+      totalItemDiscount += component.cost;
     }
   }
 
@@ -119,10 +123,19 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
         children: [
           buildItemDetails(),
           const EmptyBox.h8(),
-          bonusField(),
-          if (widget.item.item.activeTranslation.isNotNullOrNoEmpty) 
-            itemActiveField(),
-          const Spacer(),
+          //Uzun açıklamalar küçük ekranlarda kaydırılır
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  bonusField(),
+                  if (widget.item.item.activeTranslation.isNotNullOrNoEmpty) 
+                    itemActiveField(),
+                ],
+              ),
+            ),
+          ),
           if (!widget.isItemSellable) ...[
             upgradeInfo(),
             const SizedBox(height: 6),
@@ -139,9 +152,14 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
                   manafield(),
                 ],
               ),
-              Transform.translate(
-                offset: const Offset(16, 0),
-                child: buyOrSellButton(),
+              Flexible(
+                child: Transform.translate(
+                  offset: const Offset(16, 0),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: buyOrSellButton(),
+                  ),
+                ),
               ),
             ],
           ),
@@ -174,31 +192,37 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
         //item image
         Image.asset(widget.item.item.image, height: context.dynamicHeight(0.08)),
         const EmptyBox.w8(),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            //item name
-            Text(
-              widget.item.item.getName, 
-              style: TextStyle(fontSize: context.sp(12), fontWeight: FontWeight.bold),
-            ),
-            //item cost with icon
-            Row(
+        //Uzun isim ve fiyat sığmazsa küçülür
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                //item name
                 Text(
-                  widget.isItemSellable ? LocaleKeys.Item_sellPrice.locale : LocaleKeys.Item_cost.locale, 
-                  style: TextStyle(fontSize: context.sp(11), fontWeight: FontWeight.w500,),
+                  widget.item.item.getName, 
+                  style: TextStyle(fontSize: context.sp(12), fontWeight: FontWeight.bold),
                 ),
-                GoldWidget(
-                  gold: widget.isItemSellable ? (widget.item.item.cost * 0.75).toInt() : (widget.item.item.cost),
-                  discount: widget.isItemSellable ? null : totalItemDiscount,
+                //item cost with icon
+                Row(
+                  children: [
+                    Text(
+                      widget.isItemSellable ? LocaleKeys.Item_sellPrice.locale : LocaleKeys.Item_cost.locale, 
+                      style: TextStyle(fontSize: context.sp(11), fontWeight: FontWeight.w500,),
+                    ),
+                    GoldWidget(
+                      gold: widget.isItemSellable ? (widget.item.item.cost * 0.75).toInt() : (widget.item.item.cost),
+                      discount: widget.isItemSellable ? null : totalItemDiscount,
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-        const Spacer(),
         if (upgradableItem != null && !widget.isItemSellable)
           Row(
             children: [
@@ -361,10 +385,6 @@ class _ItemDescriptionWidgetState extends State<ItemDescriptionWidget> {
     SoundManager.instance.playMeepMerp();
   }
 
-  bool isItemInInventory(BossBattleProvider provider, Items item) {
-    return provider.inventory.any((element) => element.item == item);
-  }
-
 }
 
 
@@ -443,26 +463,32 @@ class _DagonDescriptionViewState extends State<DagonDescriptionView> {
       children: [
         Image.asset(Items.Dagon.image, height: context.dynamicHeight(0.08)),
         const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              currentItem.getName,
-              style: TextStyle(fontSize: context.sp(12), fontWeight: FontWeight.bold),
-            ),
-            Row(
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  LocaleKeys.Item_cost.locale,
-                  style: TextStyle(fontSize: context.sp(11), fontWeight: FontWeight.w500),
+                  currentItem.getName,
+                  style: TextStyle(fontSize: context.sp(12), fontWeight: FontWeight.bold),
                 ),
-                GoldWidget(
-                  gold: (currentItem.cost - (currentDagon?.cost ?? 0)).clamp(0, currentItem.cost),
+                Row(
+                  children: [
+                    Text(
+                      LocaleKeys.Item_cost.locale,
+                      style: TextStyle(fontSize: context.sp(11), fontWeight: FontWeight.w500),
+                    ),
+                    GoldWidget(
+                      gold: (currentItem.cost - (currentDagon?.cost ?? 0)).clamp(0, currentItem.cost),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ],
     );
@@ -519,32 +545,35 @@ class _DagonDescriptionViewState extends State<DagonDescriptionView> {
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (index) {
-                    final normalDotSize = selectedDagonIndex == index ? 24.0 : 20.0;
-                    final smallDotsize = selectedDagonIndex == index ? 16.0 : 12.0;
-                    final getDotSize = context.height < 640 ? smallDotsize : normalDotSize;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() => selectedDagonIndex = index);
-                        dagonPageController.animateToPage(index, duration: Durations.medium2, curve: Curves.linear);
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        width: getDotSize,
-                        height: getDotSize,
-                        margin: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: currentDagonLevel > index ? Colors.grey : Colors.amber,
-                          shape: BoxShape.circle,
-                          border: selectedDagonIndex != index
-                              ? null
-                              : Border.all(color: Colors.white, width: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (index) {
+                      final normalDotSize = selectedDagonIndex == index ? 24.0 : 20.0;
+                      final smallDotsize = selectedDagonIndex == index ? 16.0 : 12.0;
+                      final getDotSize = context.height < 640 ? smallDotsize : normalDotSize;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() => selectedDagonIndex = index);
+                          dagonPageController.animateToPage(index, duration: Durations.medium2, curve: Curves.linear);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          width: getDotSize,
+                          height: getDotSize,
+                          margin: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: currentDagonLevel > index ? Colors.grey : Colors.amber,
+                            shape: BoxShape.circle,
+                            border: selectedDagonIndex != index
+                                ? null
+                                : Border.all(color: Colors.white, width: 2),
+                          ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ),
                 ),
               ],
             ),
@@ -581,9 +610,14 @@ class _DagonDescriptionViewState extends State<DagonDescriptionView> {
             _buildManaField(),
           ],
         ),
-        Transform.translate(
-          offset: const Offset(16, 0),
-          child: _buildActionButton(dagonLevels[selectedDagonIndex]),
+        Flexible(
+          child: Transform.translate(
+            offset: const Offset(16, 0),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: _buildActionButton(dagonLevels[selectedDagonIndex]),
+            ),
+          ),
         ),
       ],
     );

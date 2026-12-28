@@ -19,7 +19,7 @@ class ActiveEffect {
   ///Etkiyi açan item. Yeteneklerde null olur.
   final Items? item;
 
-  ///Saniyede verilen büyü hasarı. Örnek: Meteor Hammer = 100
+  ///Saniyede verilen büyü hasarı. Örnek: Meteor Hammer = 75
   final double damage;
 
   ///Boss'un aldığı büyü hasarındaki artış. Örnek: Veil of Discord = 0.16 (%16)
@@ -36,6 +36,6 @@ class ActiveEffect {
 
   ///Süre bitince [accumulatedDamage] değerinin ne kadarının patlayacağı.
   ///
-  ///Örnek: Orchid = 0.10 (%10), Bloodthorn = 0.15 (%15)
+  ///Örnek: Orchid = 0.20 (%20), Bloodthorn = 0.25 (%25)
   final double burstRate;
 }

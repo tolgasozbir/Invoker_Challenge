@@ -17,6 +17,7 @@ import '../models/score_models/boss_battle.dart';
 import '../services/achievement_manager.dart';
 import '../services/sound_manager.dart';
 import '../services/user_manager.dart';
+import '../utils/game_save_handler.dart';
 import '../widgets/app_dialogs.dart';
 import '../widgets/dialog_contents/boss_result_dialog_content.dart';
 
@@ -115,10 +116,10 @@ class BossBattleProvider extends ChangeNotifier {
   ///-----     Attack Damage     -----///
   //Oyuncunun boss'a her saniye yaptığı normal vuruşun hasarı.
   //
-  //Örnek: 10. seviye, envanterde Phase Boots (+18) ve Vladmir (%16) var
+  //Örnek: 10. seviye, envanterde Phase Boots (+18) ve Vladmir (%18) var
   //  Seviyeden gelen hasar (baseDamage)       = 80
-  //  Itemlerden gelen hasar (bonusDamage)     = 18 + (80 * 0.16) = 30.8
-  //  Toplam = 80 + 30.8 = 110.8
+  //  Itemlerden gelen hasar (bonusDamage)     = 18 + (80 * 0.18) = 32.4
+  //  Toplam = 80 + 32.4 = 112.4
   //
   //Vuruş anında bu toplama 0-15 arası rastgele hasar eklenir,
   //kritik gelirse sonuç kritik oranıyla çarpılır (bkz. [_autoHit]).
@@ -134,7 +135,7 @@ class BossBattleProvider extends ChangeNotifier {
 
   ///Itemlerden gelen hasar. Yüzdelik artış sadece [baseDamage] üzerinden hesaplanır.
   ///
-  ///Örnek: 10. seviye (80), Phase Boots ve Vladmir = 18 + (80 * 0.16) = 30.8
+  ///Örnek: 10. seviye (80), Phase Boots ve Vladmir = 18 + (80 * 0.18) = 32.4
   double get bonusDamage {
     double total = baseDamage * bonusDamageRate;
     for (final item in [...inventory, ...consumableItems]) {
@@ -145,7 +146,7 @@ class BossBattleProvider extends ChangeNotifier {
 
   ///Itemlerden gelen yüzdelik hasar artışı. Toplanmaz, en yüksek olan geçerlidir.
   ///
-  ///Örnek: Vladmir varsa 0.16 (%16), yoksa 0
+  ///Örnek: Vladmir varsa 0.18 (%18), yoksa 0
   double get bonusDamageRate {
     double highest = 0;
     for (final item in [...inventory, ...consumableItems]) {
@@ -169,7 +170,7 @@ class BossBattleProvider extends ChangeNotifier {
 
     final items = inventory.map((element) => element.item);
     //Delici vuruşta aynı item tek zar atar, kritikte her biri ayrı zar atar.
-    //Örnek: iki MKB = %40 şans, iki Daedalus = %36 şans
+    //Örnek: iki MKB = %80 şans, iki Daedalus = %44 şans
     final rollingItems = modifierType == AttackModifiers.Pierce ? items.toSet() : items;
     for (final item in rollingItems) {
       final itemProcModifier = item.itemProcModifier;
@@ -198,7 +199,7 @@ class BossBattleProvider extends ChangeNotifier {
       }
     }
 
-    // Return the highest value, crit damage percent is converted to a multiplier (160 -> 1.6).
+    // Return the highest value, crit damage percent is converted to a multiplier (180 -> 1.8).
     return modifierType == AttackModifiers.CriticalStrike
         ? highestValue / 100
         : highestValue.toDouble();
@@ -208,7 +209,7 @@ class BossBattleProvider extends ChangeNotifier {
   ///-----     Spell Damage     -----///
   ///Açık olan etkilerin saniyede verdiği toplam büyü hasarı.
   ///
-  ///Örnek: Meteor Hammer (100) + Witch Blade (40) = 140
+  ///Örnek: Meteor Hammer (75) + Witch Blade (40) = 115
   double get spellDamage {
     double total = 0;
     for (final effect in activeEffects) {
@@ -258,6 +259,14 @@ class BossBattleProvider extends ChangeNotifier {
     final activeProps = item.activeProps;
     final duration = activeProps.duration?.toInt() ?? 0;
 
+    //Darbe hasarı (impact) tek vuruştur, her kullanımda ayrı vurur.
+    //Örnek: 120000 canlı boss'ta Starforge = 150 + 1200 = 1350
+    final impactDamage = activeProps.activeBonuses.impactDamage
+        + (currentBoss.health * activeProps.activeBonuses.impactMaxHealthRate);
+    if (impactDamage > 0) {
+      activeEffects.add(ActiveEffect(remainingSeconds: 1, damage: impactDamage));
+    }
+
     //Süresi 1 olan etki tek vuruştur (Dagon), her kullanımda ayrı vurur
     final isInstantHit = duration == 1;
     if (!isInstantHit) {
@@ -276,18 +285,14 @@ class BossBattleProvider extends ChangeNotifier {
         damage: activeProps.activeBonuses.magicalDamage,
         extraSpellDamageTaken: activeProps.activeBonuses.extraSpellDamageTaken,
         magicResistReduction: activeProps.activeBonuses.magicResistReduction,
-        burstRate: switch (item) {
-          Items.Orchid => 0.10,
-          Items.Bloodthorn => 0.15,
-          _ => 0,
-        },
+        burstRate: activeProps.activeBonuses.burstRate,
       ),
     );
   }
 
   ///Her saniye açık etkilerin süresini 1 azaltır, süresi dolanları kaldırır.
   ///
-  ///Örnek: Orchid açıkken 5000 hasar verildiyse bitince 500 hasar patlar.
+  ///Örnek: Orchid açıkken 5000 hasar verildiyse bitince 1000 hasar patlar.
   void _updateActiveEffects() {
     for (final effect in activeEffects) {
       effect.remainingSeconds--;
@@ -328,7 +333,7 @@ class BossBattleProvider extends ChangeNotifier {
 
   ///Oyuncunun her saniye yaptığı normal vuruş.
   ///
-  ///Örnek: 80 + 30.8 + 10 rastgele hasar = 120.8, %160 kritikle 193.28
+  ///Örnek: 80 + 32.4 + 10 rastgele hasar = 122.4, %180 kritikle 220.32
   void _autoHit(){
     final double fullDamage = (baseDamage + bonusDamage + rng.nextInt(16)) * getHighestCritMultiplier();
     physicalDamage += fullDamage;
@@ -536,20 +541,67 @@ class BossBattleProvider extends ChangeNotifier {
     updateView();
   }
 
-  ///Tek sefer alınabilen item'ın kendisi veya yükseltilmiş hali envanterde mi?
+  ///Kayıtlı oyunu yükler. Kayıttaki altın itemlerin değerini de içerir,
+  ///itemler güncel fiyattan geri alınır. Altın 0'ın altına düşmez.
   ///
-  ///Örnek: Meteor Hammer varken Kaya alınamaz
+  ///Örnek: kayıt 4575 altın ve MKB, MKB artık 5000 altın = 0 altın ve MKB
+  void loadSavedGame(SaveProps savedGame) {
+    roundProgress = savedGame.roundProgress;
+    userGold = savedGame.userGold;
+    for (final name in [...savedGame.inventoryItems, ...?savedGame.consumableItems]) {
+      addItemToInventory(Item(item: Items.values.byName(name)));
+    }
+    userGold = math.max(0, userGold);
+    updateView();
+  }
+
+  ///Tek sefer alınabilen item'ın kendisi veya yükseltilmiş hali envanterde mi?
+  ///true ise mağaza satın almaya izin vermez.
+  ///
+  ///Örnek: Starforge varken Kaya alınamaz, Kaya varken Starforge alınabilir.
+  ///Örnek: Daedalus'ta buyOnce olmadığı için istenildiği kadar alınabilir.
   bool isBuyOnceItemOwned(Items item) {
     if (!item.buyOnce) return false;
-    return inventory.any((element) {
-      final isUpgradeOfItem = element.item.requiredItems?.contains(item) ?? false;
-      return element.item == item || isUpgradeOfItem;
-    });
+    return inventory.any((element) => _isSameOrBuiltFrom(element.item, item));
+  }
+
+  ///[item], [base]'in kendisi mi veya ondan mı yapılmış?
+  ///requiredItems zincirini sonuna kadar geriye doğru takip eder.
+  ///
+  ///Örnek: item Starforge, base Kaya
+  ///  Starforge = Kaya mı?     Hayır, Meteor Hammer'dan yapılmış, ona bak
+  ///  Meteor Hammer = Kaya mı? Hayır, Kaya'dan yapılmış, ona bak
+  ///  Kaya = Kaya mı?          Evet, true
+  bool _isSameOrBuiltFrom(Items item, Items base) {
+    if (item == base) return true;
+    return item.requiredItems?.any((required) => _isSameOrBuiltFrom(required, base)) ?? false;
+  }
+
+  ///[item] alınırken harcanacak, envanterdeki alt itemler.
+  ///Fiyatları yeni item'ın fiyatından düşer.
+  ///
+  ///Gereken item yoksa onun da alt item'ına bakılır.
+  ///
+  ///Örnek: Starforge (6000) alınıyor
+  ///  Envanterde Meteor Hammer varsa: [Meteor Hammer], 6000 - 2750 = 3250 altın
+  ///  Envanterde sadece Kaya varsa:   [Kaya],          6000 - 2000 = 4000 altın
+  ///  İkisi de yoksa:                 [],              6000 altın
+  List<Items> getOwnedComponents(Items item) {
+    final components = <Items>[];
+    for (final required in item.requiredItems ?? <Items>[]) {
+      final isOwned = inventory.any((element) => element.item == required);
+      if (isOwned) {
+        components.add(required);
+      } else {
+        components.addAll(getOwnedComponents(required));
+      }
+    }
+    return components;
   }
   ///-----     End Inventory     -----///
 
   ///-----     Item Usage     -----///
-  void onPressedItem(Item item) {
+  void onPressedItem(Item item) async {
     if (!started) { // If the started variable is false, play a meep merp sound and return from the function.
       SoundManager.instance.playMeepMerp();
       return;
@@ -564,6 +616,8 @@ class BossBattleProvider extends ChangeNotifier {
       if (item.item.hasSound) {
         if (item.item.name.contains(Items.Dagon.name)) {
           SoundManager.instance.playItemSound(Items.Dagon.name);
+        } else if (item.item == Items.Starforge) {
+          SoundManager.instance.playItemSound(Items.Meteor_hammer.name);
         } else {
           SoundManager.instance.playItemSound(item.item.name);
         }
@@ -580,6 +634,14 @@ class BossBattleProvider extends ChangeNotifier {
         startSharedCooldown([Items.Bloodthorn, Items.Orchid]);
       } else if (item.item == Items.Witch_blade || item.item == Items.Parasma) {
         startSharedCooldown([Items.Witch_blade, Items.Parasma]);
+      }
+
+      final effectDelay = item.item.activeProps.effectDelay;
+      if (effectDelay > Duration.zero) {
+        updateView();
+        await Future.delayed(effectDelay);
+        //Meteor düşmeden round bittiyse etkisi olmaz
+        if (!started && !isWraithKingReviving) return;
       }
 
       _addItemEffect(item.item);

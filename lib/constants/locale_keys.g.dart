@@ -205,6 +205,9 @@ abstract class  LocaleKeys {
   static const Item_Void_stone_bonus = 'Item.Void_stone.bonus';
   static const Item_Void_stone_active = 'Item.Void_stone.active';
   static const Item_Void_stone = 'Item.Void_stone';
+  static const Item_Falcon_blade_bonus = 'Item.Falcon_blade.bonus';
+  static const Item_Falcon_blade_active = 'Item.Falcon_blade.active';
+  static const Item_Falcon_blade = 'Item.Falcon_blade';
   static const Item_Arcane_boots_bonus = 'Item.Arcane_boots.bonus';
   static const Item_Arcane_boots_active = 'Item.Arcane_boots.active';
   static const Item_Arcane_boots = 'Item.Arcane_boots';
@@ -238,6 +241,9 @@ abstract class  LocaleKeys {
   static const Item_Orchid_bonus = 'Item.Orchid.bonus';
   static const Item_Orchid_active = 'Item.Orchid.active';
   static const Item_Orchid = 'Item.Orchid';
+  static const Item_Ristuls_devotion_bonus = 'Item.Ristuls_devotion.bonus';
+  static const Item_Ristuls_devotion_active = 'Item.Ristuls_devotion.active';
+  static const Item_Ristuls_devotion = 'Item.Ristuls_devotion';
   static const Item_Ethereal_blade_bonus = 'Item.Ethereal_blade.bonus';
   static const Item_Ethereal_blade_active = 'Item.Ethereal_blade.active';
   static const Item_Ethereal_blade = 'Item.Ethereal_blade';
@@ -250,6 +256,9 @@ abstract class  LocaleKeys {
   static const Item_Daedalus_bonus = 'Item.Daedalus.bonus';
   static const Item_Daedalus_active = 'Item.Daedalus.active';
   static const Item_Daedalus = 'Item.Daedalus';
+  static const Item_Starforge_bonus = 'Item.Starforge.bonus';
+  static const Item_Starforge_active = 'Item.Starforge.active';
+  static const Item_Starforge = 'Item.Starforge';
   static const Item_Eye_of_skadi_bonus = 'Item.Eye_of_skadi.bonus';
   static const Item_Eye_of_skadi_active = 'Item.Eye_of_skadi.active';
   static const Item_Eye_of_skadi = 'Item.Eye_of_skadi';
