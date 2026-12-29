@@ -326,11 +326,11 @@
             "active": "Eşyanın süresince verilen hasarın %25'i, süre sonunda büyü hasarına dönüşür.\nVuruş Başına Büyü Hasarı: 40\nSüre: 5 Saniye"
         },
         "Witch_blade": {
-            "bonus": "Hasar +24\nMana +160\nMana Yenilenmesi +1.2",
+            "bonus": "(Bu eşya bir kez satın alınabilir!)\nHasar +24\nMana +160\nMana Yenilenmesi +1.2",
             "active": "Saniye Başına Hasar: 40\nSüre: 4 Saniye"
         },
         "Parasma": {
-            "bonus": "Boss'ların aldığı büyü hasarını artırır.\nHasar +40\nMana +480\nMana Yenilenmesi +1.6",
+            "bonus": "(Bu eşya bir kez satın alınabilir!)\nBoss'ların aldığı büyü hasarını artırır.\nHasar +40\nMana +480\nMana Yenilenmesi +1.6",
             "active": "Boss Büyü Direnci -20%\nSaniyede Hasar: 64\nSüre: 4 Saniye"
         },
         "Dagon": {

@@ -330,6 +330,7 @@ enum Items {
       ),
     ),
     cost: 2775,
+    buyOnce: true,
     //hasSound: true,
   ),
   
@@ -349,6 +350,7 @@ enum Items {
       ),
     ),
     cost: 5975,
+    buyOnce: true,
     //hasSound: true,
     requiredItems: [Items.Witch_blade],
   ),

@@ -686,6 +686,18 @@ void main() {
       expect(provider.isBuyOnceItemOwned(Items.Veil_of_discord), false);
     });
 
+    test('Witch Blade and Parasma can never be owned together', () {
+      giveItems([Items.Witch_blade]);
+      expect(provider.isBuyOnceItemOwned(Items.Witch_blade), true);
+      //Parasma can be bought, but it uses up the Witch Blade
+      expect(provider.isBuyOnceItemOwned(Items.Parasma), false);
+      expect(provider.getOwnedComponents(Items.Parasma), [Items.Witch_blade]);
+      provider.inventory.clear();
+      giveItems([Items.Parasma]);
+      expect(provider.isBuyOnceItemOwned(Items.Parasma), true);
+      expect(provider.isBuyOnceItemOwned(Items.Witch_blade), true);
+    });
+
     group('owned components', () {
       for (final (item, owned, used) in [
         (Items.Starforge, [Items.Meteor_hammer], [Items.Meteor_hammer]),
