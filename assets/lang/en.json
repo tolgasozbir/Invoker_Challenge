@@ -327,11 +327,11 @@
         },
         "Witch_blade": {
             "bonus": "(This item can be purchased only once!)\nDamage +24\nMana +160\nMana Regen +1.2",
-            "active": "Damage Per Second: 40\nDuration: 4 Seconds"
+            "active": "Damage Per Second: 40\nDuration: 4 Seconds\n\nLong press: auto use"
         },
         "Parasma": {
             "bonus": "(This item can be purchased only once!)\nIncreases spell damage taken by Bosses.\nDamage +40\nMana +480\nMana Regen +1.6",
-            "active": "Boss Magic Resistance -20%\nDamage Per Second: 64\nDuration: 4 Seconds"
+            "active": "Boss Magic Resistance -20%\nDamage Per Second: 64\nDuration: 4 Seconds\n\nLong press: auto use"
         },
         "Dagon": {
             "bonus": "Energy Burst\n(This item can be purchased only once!)",

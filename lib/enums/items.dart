@@ -331,6 +331,7 @@ enum Items {
     ),
     cost: 2775,
     buyOnce: true,
+    canAutoUse: true,
     //hasSound: true,
   ),
   
@@ -351,6 +352,7 @@ enum Items {
     ),
     cost: 5975,
     buyOnce: true,
+    canAutoUse: true,
     //hasSound: true,
     requiredItems: [Items.Witch_blade],
   ),
@@ -486,6 +488,7 @@ enum Items {
     this.hasSound = false, 
     this.consumable = false,
     this.buyOnce = false,
+    this.canAutoUse = false,
     this.isVisibleInShop = true,
     this.itemProcModifier,
     this.requiredItems,
@@ -503,6 +506,11 @@ enum Items {
 
   /// Whether only one can be owned at a time. Example: Kaya
   final bool buyOnce;
+
+  ///Uzun basınca otomatik kullanıma alınabilir mi? Sadece mana harcamayan itemlerde.
+  ///
+  ///Örnek: Parasma = true, Dagon = false
+  final bool canAutoUse;
 
   final bool isVisibleInShop;
 

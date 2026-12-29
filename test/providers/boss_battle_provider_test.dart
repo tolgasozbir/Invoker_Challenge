@@ -411,6 +411,88 @@ void main() {
     });
   });
 
+  group('auto use', () {
+    Item give(Items item, {bool isAutoUse = true}) {
+      final newItem = Item(item: item)..isAutoUse = isAutoUse;
+      provider.inventory.add(newItem);
+      return newItem;
+    }
+
+    for (final (item, damage) in [(Items.Witch_blade, 40), (Items.Parasma, 64 * 1.20)]) {
+      testWidgets('${item.name} poisons for 4 seconds and again when it is ready', (tester) async {
+        final used = give(item);
+        startRound();
+        await tester.pump(const Duration(seconds: 7));
+        expect(provider.magicalDamage, closeTo(damage * 4, 0.001));
+        expect(used.isReady, false);
+
+        used.resetCooldown(); //the cooldown is over
+        await tester.pump(const Duration(seconds: 7));
+        expect(provider.magicalDamage, closeTo(damage * 8, 0.001));
+        provider.disposeGame();
+      });
+    }
+
+    testWidgets('does nothing while it is off', (tester) async {
+      final parasma = give(Items.Parasma, isAutoUse: false);
+      startRound();
+      await tester.pump(const Duration(seconds: 3));
+      expect(provider.magicalDamage, 0);
+
+      provider.toggleAutoUse(parasma);
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.activeEffects.single.item, Items.Parasma);
+      provider.disposeGame();
+    });
+
+    testWidgets('waits while Wraith King revives', (tester) async {
+      give(Items.Parasma).startCooldown();
+      startRound(boss: Bosses.wraith_king);
+      killBossOnNextTick();
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.isWraithKingReviving, true);
+      provider.inventory.single.resetCooldown();
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.activeEffects, isEmpty);
+      await tester.pump(const Duration(seconds: 3));
+      expect(provider.isWraithKingReviving, false);
+      expect(provider.activeEffects, hasLength(1));
+      provider.disposeGame();
+    });
+
+    testWidgets('keeps the Ghost Walk mana regen, a manual use ends it', (tester) async {
+      giveItems([Items.Aghanims_shard]);
+      final parasma = give(Items.Parasma);
+      bool hasGhostWalkRegen() => provider.activeEffects.any((e) => e.manaRegen > 0);
+      startRound();
+      provider.onPressedAbility(Spell.ghost_walk);
+      await tester.pump(const Duration(seconds: 1));
+      expect(provider.activeEffects.any((e) => e.item == Items.Parasma), true);
+      expect(hasGhostWalkRegen(), true);
+
+      parasma.resetCooldown();
+      provider.onPressedItem(parasma);
+      expect(hasGhostWalkRegen(), false);
+      provider.disposeGame();
+    });
+
+    test('carries over from Witch Blade to Parasma', () {
+      for (final isAutoUse in [true, false]) {
+        provider.inventory.clear();
+        final witchBlade = give(Items.Witch_blade, isAutoUse: isAutoUse);
+        provider.upgradeItem(Item(item: Items.Parasma), 3200, [witchBlade]);
+        expect(provider.inventory.single.item, Items.Parasma);
+        expect(provider.inventory.single.isAutoUse, isAutoUse);
+      }
+    });
+
+    test('is only for items that cost no mana', () {
+      final items = Items.values.where((e) => e.canAutoUse);
+      expect(items, [Items.Witch_blade, Items.Parasma]);
+      expect(items.every((e) => e.activeProps.manaCost == 0), true);
+    });
+  });
+
   group('using an item again with Refresher Orb', () {
     //Resets the cooldown like Refresher Orb and uses the item again
     void useAgain(Item item) {

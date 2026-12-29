@@ -6,13 +6,20 @@ class Item extends ICooldownModel {
   Items item;
   Item({required this.item});
 
+  ///Uzun basınca açılıp kapanır. Açıkken bekleme dolunca item kendiliğinden kullanılır.
+  bool isAutoUse = false;
+
+  ///Bekleme süresi doldu mu?
+  bool get isReady {
+    final cooldown = Duration(seconds: (item.activeProps.cooldown ?? 0).toInt());
+    return DateTime.now().difference(lastPressedAt) > cooldown;
+  }
+
   @override
   bool onPressed(double currentMana) {
     if (item.activeProps.cooldown == null) return false;
-    final cooldown = Duration(seconds: item.activeProps.cooldown!.toInt());
-    final isCooldownOver = DateTime.now().difference(lastPressedAt) > cooldown;
 
-    if (!isCooldownOver) {
+    if (!isReady) {
       SoundManager.instance.playCooldownSound();
       return false;
     }

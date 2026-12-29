@@ -534,6 +534,8 @@ class BossBattleProvider extends ChangeNotifier {
     for (final item in removeItems) {
       final invItem = _inventory.firstWhere((element) => element.item == item.item);
       _inventory.remove(invItem);
+      //Witch Blade otomatikteyse Parasma da otomatik başlar
+      upgradedItem.isAutoUse = invItem.isAutoUse;
     }
     _inventory.add(upgradedItem);
     _spendGold(cost);
@@ -651,6 +653,25 @@ class BossBattleProvider extends ChangeNotifier {
 
   void _useArcaneBoots(Item item) {
     _addMana(item.item.activeProps.activeBonuses.mana);
+    updateView();
+  }
+
+  ///Otomatiğe alınan itemi bekleme süresi dolunca kullanır.
+  ///
+  ///Örnek: Parasma otomatikte = yaklaşık 12 saniyede bir zehirler
+  void _useAutoItems() {
+    if (!started) return;
+    for (final item in inventory) {
+      if (item.isAutoUse && item.isReady) {
+        item.startCooldown();
+        _addItemEffect(item.item);
+      }
+    }
+  }
+
+  ///Otomatik kullanımı açar veya kapatır.
+  void toggleAutoUse(Item item) {
+    item.isAutoUse = !item.isAutoUse;
     updateView();
   }
 
@@ -795,6 +816,7 @@ class BossBattleProvider extends ChangeNotifier {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       _increaseTime();
       _autoHit();
+      _useAutoItems();
       _hitWithSpell();
       _updateDps();
       _regenerateMana();
@@ -1030,7 +1052,7 @@ class BossBattleProvider extends ChangeNotifier {
     _clearActiveEffects();
     currentMana = maxMana;
     isSavingEnabled = false;
-    _userGold = 1000;
+    _userGold = 10000;
     if (clearAbilityHud) {
       _updateAbilityHudView();
     }

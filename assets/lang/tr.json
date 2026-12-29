@@ -327,11 +327,11 @@
         },
         "Witch_blade": {
             "bonus": "(Bu eşya bir kez satın alınabilir!)\nHasar +24\nMana +160\nMana Yenilenmesi +1.2",
-            "active": "Saniye Başına Hasar: 40\nSüre: 4 Saniye"
+            "active": "Saniye Başına Hasar: 40\nSüre: 4 Saniye\n\nUzun bas: otomatik kullanım"
         },
         "Parasma": {
             "bonus": "(Bu eşya bir kez satın alınabilir!)\nBoss'ların aldığı büyü hasarını artırır.\nHasar +40\nMana +480\nMana Yenilenmesi +1.6",
-            "active": "Boss Büyü Direnci -20%\nSaniyede Hasar: 64\nSüre: 4 Saniye"
+            "active": "Boss Büyü Direnci -20%\nSaniyede Hasar: 64\nSüre: 4 Saniye\n\nUzun bas: otomatik kullanım"
         },
         "Dagon": {
             "bonus": "Enerji Patlaması\n(Bu eşya bir kez satın alınabilir!)",
